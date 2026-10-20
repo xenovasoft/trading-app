@@ -1,6 +1,10 @@
 name: Signal Check
 
 on:
+  # Backup only: the loop below sets the 5-minute pace. GitHub fires
+  # frequent schedules unreliably -- measured on
+  # 2026-10-19 at 22 runs in 3 days against 288 intended -- so this no longer
+  # sets the pace. It restarts the loop below if the hand-over chain breaks.
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch: {}
@@ -8,15 +12,23 @@ on:
 # Two runs must never overlap: run_check_v2 reads bot_state_v2, decides
 # transitions against it, then writes it back. Two jobs interleaving there can
 # lose a state change or fire a duplicate alert. Queue instead of cancelling —
-# cancelling mid-run could abandon a partially-written state.
+# cancelling mid-run could abandon a partially-written state. A run that
+# arrives while the loop is going waits here; a newer one replaces it.
 concurrency:
   group: signal-check
   cancel-in-progress: false
 
+# actions: write lets a run start its own successor (see the last step).
+permissions:
+  actions: write
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # GitHub-hosted jobs may run at most 6 hours. The loop stops at 5h35m,
+    # leaving room for setup, the last check and the hand-over.
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -27,16 +39,51 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # REVERTED: a 3x-loop-with-sleep(300) here was tried to paper over
-      # GitHub's scheduler slippage, but it turned each run from ~1 min into
-      # ~11 min. On a */15 cron against a private repo's free 2,000
-      # Actions-minutes/month quota, that exhausts the quota in ~2 days, and
-      # GitHub fails every subsequent job almost instantly once minutes run
-      # out — which is exactly the "failed in 2 seconds, every run" spam this
-      # caused. Back to one run per trigger; the concurrency guard above is
-      # still worth keeping regardless.
-      - name: Run signal check (v2 engine)
+      # One job checks the market every 5 minutes -- once per new 5-minute
+      # bar, the engine's smallest timeframe -- for ~5.5 hours, instead of
+      # relying on GitHub to start a fresh job each time (it started ~8% of
+      # them). An earlier 3-check loop was reverted because it exhausted a
+      # PRIVATE repo's 2,000 free minutes a month; this repository is public,
+      # and GitHub-hosted runners are free for public repositories, so that
+      # limit does not apply. If the repo is ever made private again, this
+      # loop must go: it would use ~43,000 minutes a month.
+      #
+      # A failed check (Kraken resets a connection now and then) must not end
+      # the loop, so each one is allowed to fail and the next still runs.
+      - name: Check the market every 5 minutes (~5.5 hours)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python run_check_v2.py
+        run: |
+          deadline=$(( $(date +%s) + 335 * 60 ))
+          n=0
+          while true; do
+            start=$(date +%s)
+            n=$((n + 1))
+            echo "::group::check $n at $(date -u +%H:%M) UTC"
+            python run_check_v2.py || echo "check $n failed; continuing"
+            echo "::endgroup::"
+            next=$(( start + 300 ))
+            if [ "$next" -ge "$deadline" ]; then
+              break
+            fi
+            wait=$(( next - $(date +%s) ))
+            if [ "$wait" -gt 0 ]; then
+              sleep "$wait"
+            fi
+          done
+          echo "ran $n checks"
+
+      # Start the next run before this one ends, so the checks never stop.
+      # A run started with the built-in token normally can't trigger another
+      # workflow, but workflow_dispatch is GitHub's documented exception.
+      #
+      # success() || failure() deliberately leaves out "cancelled": cancelling
+      # a run in the Actions tab ends the chain instead of starting a new one.
+      # To stop everything, including the backup schedule:
+      #   gh workflow disable signal-check.yml
+      - name: Hand over to the next run
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run signal-check.yml --ref main -R "${{ github.repository }}"

@@ -1155,7 +1155,8 @@ pollTickers();setInterval(pollTickers,2000);
     chips.push("Started with "+money(acct.starting_balance));
     $("pChips").innerHTML=chips.map(function(c){return '<span class="pchip">'+c+'</span>';}).join("");
 
-    var lsMs=unix(state.last_step), late=lsMs&&(Date.now()-lsMs)>30*60000;
+    // The engine runs every 5 minutes, so 15 without a check means it stalled.
+    var lsMs=unix(state.last_step), late=lsMs&&(Date.now()-lsMs)>15*60000;
     $("paperRow").innerHTML="<span>open <b>"+acct.open_orders.length+"</b></span>"+
       "<span>closed <b>"+acct.orders_closed+"</b></span>"+
       "<span>won <b>"+acct.wins+"</b></span>"+

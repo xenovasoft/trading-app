@@ -335,7 +335,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   <div class="status" id="status">
     <span>Engine <b id="s-step">—</b></span>
     <span>Chart <b id="s-chart">—</b></span>
-    <span>Prices on this screen refresh every 15 seconds. The engine is meant to check the market every 15 minutes; the time shown is when it last actually did.</span>
+    <span>Prices on this screen refresh every 15 seconds. The engine checks the market every 5 minutes; the time shown is when it last actually did.</span>
   </div>
 </div>
 
@@ -962,14 +962,14 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
 
   /* -------------------------------------------------------------- loops */
   function tick() {
-    // GitHub fires the 15-minute schedule only ~5 times a day, so say how
-    // stale the engine really is rather than promising a cadence it misses.
+    // Say how stale the engine really is rather than promising a cadence:
+    // it should run every 5 minutes, so past 15 something has stalled.
     var ls = state.lastStep, el = $("s-step");
     if (ls && !isTest()) {
       var mins = Math.round((Date.now() / 1000 - ls) / 60);
-      var late = mins > 30;
+      var late = mins > 15;
       el.innerHTML = "last checked " + fmtTime(new Date(ls * 1000).toISOString()) + " UTC (" + ago(ls * 1000) + ")" +
-        (late ? " <span style='color:var(--amb)'>· overdue, should be every 15 min</span>" : "");
+        (late ? " <span style='color:var(--amb)'>· overdue, should be every 5 min</span>" : "");
     }
     var age = state.chartAt ? Date.now() - state.chartAt : Infinity;
     $("s-chart").textContent = state.chartAt ? ("updated " + ago(state.chartAt)) : "loading";
