@@ -1041,23 +1041,26 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     var l = state.league.find(function (x) { return x.row === row; });
     return l ? l.league : null;
   }
+  // The chart an account is about: a live strategy's own symbol and
+  // timeframe, or a test's symbol on a timeframe whose bars reach back far
+  // enough to hold its orders (Kraken serves ~720 bars per timeframe).
+  // Nothing for the shared demo and your own account, which trade anything.
+  function sourceChart() {
+    var L = isLeague() ? leagueSpec() : null;
+    if (L) return { sym: DP[L.asset] != null ? L.asset : null, tf: LEAGUE_TF[L.tf] || null };
+    var t = state.tests.find(function (x) { return x.id === state.source; });
+    if (!t) return null;
+    var w = t.window || [], span = (toUnix(w[1]) - toUnix(w[0])) / 86400;
+    return { sym: t.asset || null, tf: span > 100 ? "1d" : span > 25 ? "4h" : span > 6 ? "1h" : "15m" };
+  }
+  function showSourceChart() {
+    var c = sourceChart(); if (!c) return;
+    state.sym = c.sym || state.sym; state.tf = c.tf || state.tf;
+    pressed("symbols", "data-sym", state.sym); pressed("tfs", "data-tf", state.tf);
+  }
   $("src").addEventListener("change", async function () {
     state.source = this.value;
-    var L = isLeague() ? leagueSpec() : null;
-    if (L) {
-      state.sym = DP[L.asset] != null ? L.asset : state.sym;
-      state.tf = LEAGUE_TF[L.tf] || state.tf;
-      pressed("symbols", "data-sym", state.sym); pressed("tfs", "data-tf", state.tf);
-    }
-    var t = state.tests.find(function (x) { return x.id === state.source; });
-    if (t) {
-      // Jump to the test's symbol, on a timeframe whose bars reach back far
-      // enough to hold its orders (Kraken serves ~720 bars per timeframe).
-      var w = t.window || [], span = (toUnix(w[1]) - toUnix(w[0])) / 86400;
-      state.sym = t.asset || state.sym;
-      state.tf = span > 100 ? "1d" : span > 25 ? "4h" : span > 6 ? "1h" : "15m";
-      pressed("symbols", "data-sym", state.sym); pressed("tfs", "data-tf", state.tf);
-    }
+    showSourceChart();
     saveView();
     await loadCandles(true);
     await loadPaper();
@@ -1070,10 +1073,10 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     await loadUser();
     await loadTests();
     await loadLeague();
-    var v = readView();
+    var v = readView(), q = new URLSearchParams(location.hash.slice(1));
     // Logged in and no view named in the URL: open on your own account, not
     // whatever this browser last looked at before logging in.
-    if (state.user && !new URLSearchParams(location.hash.slice(1)).get("src")) v.src = "me";
+    if (state.user && !q.get("src")) v.src = "me";
     var known = v.src === "live" || (v.src === "me" && !!state.user) ||
                 state.tests.some(function (t) { return t.id === v.src; }) ||
                 state.league.some(function (l) { return "league:" + l.row === v.src; });
@@ -1081,6 +1084,10 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     if (DP[v.sym] != null) state.sym = v.sym;
     if (TF_SEC[v.tf]) state.tf = v.tf;
     pressed("symbols", "data-sym", state.sym); pressed("tfs", "data-tf", state.tf);
+    // A link that names an account but no chart (a strategy row on the home
+    // page) opens on that account's own symbol and timeframe, not on whatever
+    // chart this browser happened to show last.
+    if (q.get("src") && !q.get("sym") && !q.get("tf")) showSourceChart();
     if (TABS.indexOf(v.tab) >= 0) selectTab(v.tab);
     await loadCandles(true);
     await loadPaper();
