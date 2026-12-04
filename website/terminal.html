@@ -260,7 +260,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         <button class="btn go" id="startbtn" type="submit">Start demo account</button>
         <button class="btn danger" id="stopbtn" type="button" hidden>Stop account</button>
         <div class="msg" id="ctlmsg" role="status"></div>
-        <p class="hint" id="newhint">Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.</p>
+        <p class="hint" id="newhint">Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.</p>
       </form>
 
       <div class="box" id="walletbox" hidden>
@@ -653,7 +653,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     if (mine && w) $("walletline").textContent = w.balance >= 1
       ? "Wallet: " + money(w.balance) + " available" : "Your wallet is empty. Deposit below first.";
     $("newhint").textContent = mine
-      ? "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. Stopping moves the account's balance back to your wallet."
+      ? "Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. Stopping moves the account's balance back to your wallet."
       : "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.";
     $("loginhint").hidden = !!state.user || readOnly();
     $("modenote").hidden = !mine;
@@ -674,13 +674,16 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       var L = p.league, ev = L.evidence || {};
       var verdict = L.verdict === "PASS" ? "It passed the lab test."
         : L.verdict === "BETA" ? "In the lab it made money, but no more than simply holding would explain."
-        : "That is NOT proof: many strategies were tested, and a result like this could still be luck. It is here to be watched, not trusted.";
+        : "That is NOT proof: " + (ev.judged > 1 ? ev.judged + " results were compared" : "many strategies were tested") +
+          ", and a result like this could still be luck. It is here to be watched, not trusted.";
+      var sat = (ev.years_sat_out || []).map(String);
       tn.innerHTML = "<b>Live strategy, pretend money.</b> " + esc(L.description || "") +
         " Trades " + esc(L.asset) + " on " + (TF_WORD[L.tf] || L.tf) + " candles, " +
         (L.mode === "LO" ? "buying only" : "buying and selling") + ", with " + (100 * L.cost).toFixed(2) + "% fees per trade." +
         (ev.n ? " Lab test " + esc(ev.years || "") + ": " + (ev.exp_r >= 0 ? "+" : "") + Number(ev.exp_r).toFixed(2) +
           "R per trade over " + ev.n + " trades" +
           (ev.of_years ? ", profitable in " + ev.years_up + " of " + ev.of_years + " years" : "") +
+          (sat.length ? " (it did not trade in " + esc(sat.join(", ")) + ")" : "") +
           ", $1,000 → " + money(ev.usd_end) + ". " : " ") + verdict;
       tn.hidden = false;
     } else { tn.hidden = true; }

@@ -1,0 +1,42 @@
+name: Lab tests
+
+# The strategy lab reads every strategy file with Python's own parser before
+# it runs it, and the live engine runs on the Python version pinned in
+# signal-check.yml. These tests run on that same version whenever any Python
+# file changes (the league imports papertrader, which imports config, risk and
+# backtest, and through them most of the engine), so a file the engine could
+# not load is found here and not in the live loop.
+on:
+  push:
+    paths:
+      - "**.py"
+      - "strategies/**"
+      - "league.json"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/lab-tests.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Keep this the same version as signal-check.yml.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lab self-test
+        run: python stratlab.py selftest
+
+      - name: League behaviour, and the committed league.json
+        run: python tests/league_ops_test.py

@@ -215,10 +215,14 @@ def blank_state():
             "last_step": None}
 
 
+USER_RISK_PCT = 0.5     # percent of the balance a user's demo risks per order (1.0 until 2026-12-04)
+
+
 def new_demo_session(balance, leverage, note=""):
     """A user's trading account: the active demo strategy (demotrader), which
     runs until the user stops it."""
-    st = papertrader.new_session(None, note=note, balance=balance, max_leverage=leverage)
+    st = papertrader.new_session(None, note=note, balance=balance, max_leverage=leverage,
+                                 risk_pct=USER_RISK_PCT)
     st["mode"] = "demo"
     return st
 
@@ -463,6 +467,12 @@ def user_cycle(signals, frames_by_asset):
                 bal, lev = papertrader.parse_arm(req)
                 state = new_demo_session(bal, lev, note="started from website")
                 print(f"  user {uid}: started demo with ${bal:,.2f} at {lev:g}x")
+            acct = state.get("account") or {}
+            if state.get("status") == papertrader.ARMED and acct.get("risk_pct", 0) > USER_RISK_PCT:
+                # A smaller size per order applies from the next order on;
+                # an order already open keeps the size it was opened with.
+                print(f"  user {uid}: risk per order {acct['risk_pct']}% -> {USER_RISK_PCT}%")
+                acct["risk_pct"] = USER_RISK_PCT
             state, events = demotrader.step(state, bars)
             for e in events:
                 print(f"  user {uid}: {e}")

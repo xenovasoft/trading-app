@@ -21,6 +21,8 @@
    "t": 2.86,
    "p": 0.0024,
    "shift_p": 0.0044,
+   "q": 0.341,
+   "judged": 140,
    "win": 46.3,
    "skew": 2.5,
    "years_up": 5,
@@ -28,12 +30,29 @@
    "years_sat_out": [],
    "years_default": [],
    "open_at_end": 1,
+   "full_stops": 20,
+   "assumed_stops": 0,
    "checked": {
     "replays": 2,
     "bars": 21578,
     "decisions": 566,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 10789,
+    "decisions": 269,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 149,
+    "exp_r": 0.35611988888715407,
+    "t": 2.858126311824329,
+    "p": 0.0024382026362087003,
+    "win": 46.308724832214764,
+    "shift_p": 0.0044489758086940405,
+    "usd_end": 1670.4315626532284
    },
    "at_other_costs": {
     "0.30": {
@@ -54,10 +73,11 @@
     "2025": 7.18,
     "2026": 8.25
    },
-   "usd_end": 1670.43,
-   "usd_max_dd_pct": 4.8,
+   "usd_end": 1298.05,
+   "usd_max_dd_pct": 2.3,
    "buy_hold_pct": -57.3,
-   "avg_stop_pct": 5.4
+   "avg_stop_pct": 5.4,
+   "risk_pct": 0.5
   }
  },
  {
@@ -81,6 +101,8 @@
    "t": 1.88,
    "p": 0.0316,
    "shift_p": 0.0361,
+   "q": 0.462,
+   "judged": 140,
    "win": 27.5,
    "skew": 2.9,
    "years_up": 5,
@@ -88,12 +110,29 @@
    "years_sat_out": [],
    "years_default": [],
    "open_at_end": 1,
+   "full_stops": 62,
+   "assumed_stops": 0,
    "checked": {
     "replays": 2,
     "bars": 21578,
     "decisions": 233,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 10789,
+    "decisions": 117,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 91,
+    "exp_r": 0.784900277361991,
+    "t": 1.8804843880276476,
+    "p": 0.03163805698054449,
+    "win": 27.47252747252747,
+    "shift_p": 0.03605524144962462,
+    "usd_end": 1907.8277334239378
    },
    "at_other_costs": {
     "0.30": {
@@ -114,10 +153,11 @@
     "2025": 14.62,
     "2026": 22.95
    },
-   "usd_end": 1907.83,
-   "usd_max_dd_pct": 12.8,
+   "usd_end": 1404.06,
+   "usd_max_dd_pct": 6.53,
    "buy_hold_pct": -57.3,
-   "avg_stop_pct": 4.12
+   "avg_stop_pct": 4.12,
+   "risk_pct": 0.5
   }
  },
  {
@@ -142,6 +182,8 @@
    "t": 1.85,
    "p": 0.0333,
    "shift_p": 0.056,
+   "q": 0.462,
+   "judged": 140,
    "win": 24.2,
    "skew": 2.9,
    "years_up": 5,
@@ -149,12 +191,29 @@
    "years_sat_out": [],
    "years_default": [],
    "open_at_end": 1,
+   "full_stops": 49,
+   "assumed_stops": 0,
    "checked": {
     "replays": 1,
     "bars": 10789,
     "decisions": 132,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 10789,
+    "decisions": 132,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 132,
+    "exp_r": 0.4662710826571385,
+    "t": 1.8497071474470212,
+    "p": 0.03330464606049837,
+    "win": 24.242424242424242,
+    "shift_p": 0.05598294559273334,
+    "usd_end": 1754.938339089881
    },
    "at_other_costs": {
     "0.30": {
@@ -175,10 +234,11 @@
     "2025": 10.93,
     "2026": 26.11
    },
-   "usd_end": 1754.94,
-   "usd_max_dd_pct": 13.5,
+   "usd_end": 1341.89,
+   "usd_max_dd_pct": 6.84,
    "buy_hold_pct": -57.3,
-   "avg_stop_pct": 5.37
+   "avg_stop_pct": 5.37,
+   "risk_pct": 0.5
   }
  },
  {
@@ -202,6 +262,8 @@
    "t": 1.75,
    "p": 0.0431,
    "shift_p": 0.0154,
+   "q": 0.462,
+   "judged": 140,
    "win": 46.2,
    "skew": 2.9,
    "years_up": 4,
@@ -211,12 +273,29 @@
    ],
    "years_default": [],
    "open_at_end": 0,
+   "full_stops": 7,
+   "assumed_stops": 0,
    "checked": {
     "replays": 2,
     "bars": 21580,
     "decisions": 8707,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 10790,
+    "decisions": 4612,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 52,
+    "exp_r": 0.468066765089178,
+    "t": 1.7493637052101396,
+    "p": 0.04312197552084651,
+    "win": 46.15384615384615,
+    "shift_p": 0.015384615384615385,
+    "usd_end": 1263.332366578854
    },
    "at_other_costs": {
     "0.30": {
@@ -236,10 +315,11 @@
     "2025": 8.41,
     "2026": 8.28
    },
-   "usd_end": 1263.33,
-   "usd_max_dd_pct": 4.0,
+   "usd_end": 1126.64,
+   "usd_max_dd_pct": 1.73,
    "buy_hold_pct": 96.8,
-   "avg_stop_pct": 2.87
+   "avg_stop_pct": 2.87,
+   "risk_pct": 0.5
   }
  },
  {
@@ -266,6 +346,8 @@
    "t": 1.63,
    "p": 0.0538,
    "shift_p": 0.2119,
+   "q": 0.462,
+   "judged": 140,
    "win": 41.7,
    "skew": 1.5,
    "years_up": 4,
@@ -275,12 +357,29 @@
     2022
    ],
    "open_at_end": 1,
+   "full_stops": 10,
+   "assumed_stops": 0,
    "checked": {
     "replays": 2,
     "bars": 3596,
     "decisions": 239,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 1798,
+    "decisions": 109,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 60,
+    "exp_r": 0.2884213679084759,
+    "t": 1.6340030280350835,
+    "p": 0.053791821546627316,
+    "win": 41.666666666666664,
+    "shift_p": 0.21190211345939933,
+    "usd_end": 1182.218593226977
    },
    "at_other_costs": {
     "0.30": {
@@ -301,10 +400,11 @@
     "2025": 2.67,
     "2026": -1.11
    },
-   "usd_end": 1182.22,
-   "usd_max_dd_pct": 4.6,
+   "usd_end": 1088.82,
+   "usd_max_dd_pct": 2.01,
    "buy_hold_pct": 102.3,
-   "avg_stop_pct": 2.91
+   "avg_stop_pct": 2.91,
+   "risk_pct": 0.5
   }
  },
  {
@@ -329,7 +429,9 @@
    "exp_r": 0.399,
    "t": 1.62,
    "p": 0.0553,
-   "shift_p": 0.079,
+   "shift_p": 0.082,
+   "q": 0.462,
+   "judged": 140,
    "win": 36.2,
    "skew": 2.1,
    "years_up": 4,
@@ -337,12 +439,29 @@
    "years_sat_out": [],
    "years_default": [],
    "open_at_end": 1,
+   "full_stops": 11,
+   "assumed_stops": 0,
    "checked": {
     "replays": 2,
     "bars": 3596,
     "decisions": 215,
     "kind_diff": 0,
     "price_diff": 0
+   },
+   "checked_deployed": {
+    "bars": 1798,
+    "decisions": 103,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "quick_backtest": {
+    "n": 58,
+    "exp_r": 0.3987055209097709,
+    "t": 1.6210864300299321,
+    "p": 0.05525928415271064,
+    "win": 36.206896551724135,
+    "shift_p": 0.08200295063872182,
+    "usd_end": 1247.4695939147136
    },
    "at_other_costs": {
     "0.30": {
@@ -363,10 +482,11 @@
     "2025": -0.88,
     "2026": 10.76
    },
-   "usd_end": 1247.47,
-   "usd_max_dd_pct": 6.3,
+   "usd_end": 1119.69,
+   "usd_max_dd_pct": 2.82,
    "buy_hold_pct": 10.8,
-   "avg_stop_pct": 9.14
+   "avg_stop_pct": 9.14,
+   "risk_pct": 0.5
   }
  }
 ]

@@ -1210,7 +1210,9 @@ pollTickers();setInterval(pollTickers,2000);
       });
     }
     if(!html && status==="ARMED"){
-      html='<span class="od" style="font-size:12.5px;color:var(--dim)">No orders yet. The bot opens one only when a setup scores 65 or more and fits what this account trades.</span>';
+      html='<span class="od" style="font-size:12.5px;color:var(--dim)">'+(mine
+        ? "No open orders right now. Your demo opens one when the 9- and 21-candle averages cross on a 5-minute chart."
+        : "No orders yet. The bot opens one only when a setup scores 65 or more and fits what this account trades.")+'</span>';
     }
     $("paperOrders").innerHTML=html;
     $("paperNote").textContent=status==="STOPPED"&&state.stop_reason

@@ -895,6 +895,21 @@ TESTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "website", "data", "tests")
 
 
+def write_json(path, obj, **kw):
+    """The whole file or nothing: written beside the target and moved over
+    it, so an interruption never leaves a cut-off file under the name that
+    is read."""
+    text = json.dumps(obj, **kw)            # fails here, before any file is touched
+    tmp = f"{path}.tmp"
+    try:
+        with open(tmp, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 def export_test(state, test_id, name, asset, description):
     """Write a test account to website/data/tests/<id>.json and list it in
     index.json. Static files, so the terminal reads them the same way on the
@@ -909,16 +924,24 @@ def export_test(state, test_id, name, asset, description):
     doc = {"test": meta, "status": "TEST", "started_at": state.get("started_at"),
            "last_step": state.get("last_step"), "limits": state.get("limits"),
            "account": a}
-    with open(os.path.join(TESTS_DIR, f"{test_id}.json"), "w") as f:
-        json.dump(doc, f, default=str)
     idx_path = os.path.join(TESTS_DIR, "index.json")
-    try:
-        idx = json.load(open(idx_path))
-    except (OSError, ValueError):
-        idx = []
-    idx = [m for m in idx if m.get("id") != test_id] + [meta]
-    with open(idx_path, "w") as f:
-        json.dump(idx, f, indent=1, default=str)
+    idx = []
+    if os.path.exists(idx_path):
+        # Only an index that is not there means "no tests yet". One that
+        # cannot be read still stands for the tests it listed: starting again
+        # from an empty list would drop every one of them from the terminal.
+        try:
+            with open(idx_path) as f:
+                idx = json.load(f)
+            if not isinstance(idx, list) or not all(isinstance(m, dict) for m in idx):
+                raise ValueError("it is not a list of tests")
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"{idx_path} cannot be used ({type(e).__name__}: {e}). It lists every "
+                             "stored test, so it is not rebuilt from a damaged copy: restore it "
+                             "(`git checkout -- website/data/tests/index.json`) and run this again. "
+                             "Nothing was written.")
+    write_json(os.path.join(TESTS_DIR, f"{test_id}.json"), doc, default=str)
+    write_json(idx_path, [m for m in idx if m.get("id") != test_id] + [meta], indent=1, default=str)
     return meta
 
 
