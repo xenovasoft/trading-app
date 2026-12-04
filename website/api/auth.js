@@ -24,11 +24,16 @@ import {
   signSession,
   verifyPassword,
 } from "./_lib.js";
+import { forwardToEdge } from "./_edge.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const cfg = config();
-  if (cfg.error) return res.status(501).json(cfg);
+  if (cfg.error) {
+    // No key here: the Supabase edge function runs this same handler.
+    if (await forwardToEdge(req, res, "auth")) return;
+    return res.status(501).json(cfg);
+  }
 
   if (req.method === "GET") {
     return res.status(200).json({ user: sessionUser(req, cfg.secret) });

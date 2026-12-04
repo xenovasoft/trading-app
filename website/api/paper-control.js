@@ -13,17 +13,22 @@
  * they must not depend on a web request being delivered.
  *
  * Writes need a key that can write: the publishable key is read-only under
- * RLS. Set SUPABASE_SECRET_KEY in the Vercel project. Without it this endpoint
- * returns a clear 501 instead of silently appearing to work.
+ * RLS. With SUPABASE_SECRET_KEY in the Vercel project this endpoint writes
+ * the request itself. Without it the request goes to the Supabase Edge
+ * Function `api`, which runs this same file with the key Supabase gives it
+ * (see _edge.js). If neither has a key the answer is a clear 501 instead of
+ * silently appearing to work.
  *
  * PAPER_CONTROL_TOKEN, if set, is required as an x-paper-token header. The
  * blast radius here is a simulated session with no money attached, but an
  * unauthenticated endpoint that resets someone's running sample is still worth
  * a token.
  */
+import { envVar, secretKey } from "./_env.js";
+import { forwardToEdge } from "./_edge.js";
 
 const SUPABASE_URL =
-  process.env.SUPABASE_URL || "https://vjjnowmsvngijxvkvqhx.supabase.co";
+  envVar("SUPABASE_URL") || "https://vjjnowmsvngijxvkvqhx.supabase.co";
 
 const VALID = new Set(["arm", "disarm"]);
 
@@ -34,13 +39,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "POST only" });
   }
 
-  const gate = process.env.PAPER_CONTROL_TOKEN;
+  const gate = envVar("PAPER_CONTROL_TOKEN");
   if (gate && req.headers["x-paper-token"] !== gate) {
     return res.status(401).json({ error: "bad or missing x-paper-token" });
   }
 
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const key = secretKey();
   if (!key) {
+    // No key here: the Supabase edge function runs this same handler.
+    if (await forwardToEdge(req, res, "paper-control")) return;
     return res.status(501).json({
       error: "SUPABASE_SECRET_KEY not configured",
       detail:

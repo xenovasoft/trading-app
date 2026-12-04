@@ -1,0 +1,8 @@
+# Supabase CLI settings for this repo. Only the edge function needs any.
+project_id = "gold-signal-bot"
+
+# The function checks logins itself (a signed session cookie), exactly as the
+# Vercel endpoints do, and the website calls it without a Supabase token.
+# With verification on, every such call would be turned away with a 401.
+[functions.api]
+verify_jwt = false

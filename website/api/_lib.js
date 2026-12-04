@@ -7,16 +7,25 @@
  * created with `python accounts.py seed --remote` logs in here, and the
  * engine reads the rows these endpoints write.
  *
- * Both endpoints need SUPABASE_SECRET_KEY in the Vercel project: the user
- * tables have RLS on and no policies, so the publishable key can read none
- * of them. Without it they answer 501 naming what to set, as paper-control
- * does. AUTH_SECRET (32+ random characters) optionally sets the key that
- * signs the login cookie; see config().
+ * Both endpoints need a Supabase key that can write: the user tables have
+ * RLS on and no policies, so the publishable key can read none of them. With
+ * SUPABASE_SECRET_KEY in the Vercel project they do the work themselves.
+ * Without it they hand the request to the Supabase Edge Function `api`,
+ * which runs this same code with the key Supabase gives it (see _edge.js).
+ * AUTH_SECRET (32+ random characters) optionally sets the key that signs
+ * the login cookie; see config().
+ *
+ * This file also runs under Deno inside that edge function, so Node
+ * built-ins are loaded by their `node:` names and nothing relies on Node-only
+ * globals.
  */
+import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
 
+import { envVar, secretKey } from "./_env.js";
+
 export const SUPABASE_URL =
-  process.env.SUPABASE_URL || "https://vjjnowmsvngijxvkvqhx.supabase.co";
+  envVar("SUPABASE_URL") || "https://vjjnowmsvngijxvkvqhx.supabase.co";
 export const COOKIE = "se_session";
 export const SESSION_MAX_AGE = 30 * 86400;
 const PBKDF2_ITER = 210000;
@@ -28,7 +37,7 @@ const DECLINE_CARD = "4000000000000002";
 export const MAX_DEPOSIT = 1000000;
 
 export function config() {
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const key = secretKey();
   if (!key) {
     return {
       error: "SUPABASE_SECRET_KEY not configured",
@@ -39,7 +48,7 @@ export function config() {
   // from the Supabase secret key, so one variable is enough to turn accounts
   // on; rotating that key then also logs everyone out, which is the right
   // outcome anyway.
-  let secret = process.env.AUTH_SECRET;
+  let secret = envVar("AUTH_SECRET");
   if (!secret || secret.length < 32) {
     secret = crypto.createHmac("sha256", key).update("se-session-v1").digest("base64url");
   }

@@ -30,16 +30,16 @@ How it's built is explained at the top of `accounts.py`.
 
 1. **Create the tables.** Supabase → SQL editor → paste
    `user_accounts.sql` → Run.
-2. **Add the Supabase key to Vercel.** Open the project that serves
-   `trading-app-8whr.vercel.app` (there is a second project, `trading-app-jpbs`,
-   built from the same repo; it doesn't serve that address). Go to Settings →
-   Environment Variables and add `SUPABASE_SECRET_KEY` with the Supabase
-   **secret** key (Supabase → Project Settings → API Keys, starts with
-   `sb_secret_`). Tick Production. The shared account's Stop button needs it
-   too. `AUTH_SECRET` is optional: without it the login cookie is signed with
-   a key derived from the Supabase key.
-3. **Redeploy** so the new variable takes effect: push to `main`, or press
-   Redeploy on the latest Production deployment in Vercel.
+2. **Deploy the edge function.** From the repo root, on a machine where the
+   Supabase CLI is logged in:
+
+   ```bash
+   node supabase/sync-edge.mjs --check
+   supabase functions deploy api --no-verify-jwt --use-api --project-ref vjjnowmsvngijxvkvqhx
+   ```
+
+   No key is typed or copied anywhere. `--use-api` means Docker isn't needed.
+3. **Deploy the website:** push to `main`.
 4. **Make logins.** Either use "Create account" on `/login.html`, or create
    the test users from `test_users.local.json` (gitignored):
 
@@ -48,8 +48,59 @@ How it's built is explained at the top of `accounts.py`.
    ```
 
 Before step 1 the engine prints `user accounts unavailable` and keeps
-running the shared account. Before step 2 the login page shows
-"SUPABASE_SECRET_KEY not configured".
+running the shared account. Before step 2 the login page shows "accounts
+service unavailable".
+
+### Why there is an edge function
+
+Login, the wallet and the Start/Stop buttons (`/api/auth`, `/api/account`,
+`/api/paper-control`) need a Supabase key that is allowed to write. Putting
+that key into Vercel by hand turned out to be the step that blocked
+everything. Supabase gives its own Edge Functions such a key automatically,
+so the function `api` (in `supabase/functions/api/`) runs the same three
+handlers there. When the Vercel project has no key, each endpoint passes the
+request on to that function and hands the answer back. The browser still
+only talks to the website, so the login cookie belongs to the website's
+address as before.
+
+Things to know:
+
+- **One copy of the code.** The handlers live in `website/api/`. The function
+  folder holds generated copies in `_shared/`, because a function is deployed
+  from its own folder only. After changing anything in `website/api/` that
+  the three endpoints use, run `node supabase/sync-edge.mjs` and deploy the
+  function again. `node supabase/sync-edge.mjs --check` says whether the
+  copies are up to date, and `node tests/edge_api_test.mjs` tests the whole
+  path without touching the network.
+- **JWT verification is off** for this function (`--no-verify-jwt`, and
+  `supabase/config.toml` says the same). It checks logins itself with the
+  session cookie, exactly as the Vercel endpoints do. With verification on,
+  the website's calls would be refused and the site would show "accounts
+  service unavailable".
+- **It only goes one way.** The website can call exactly three addresses on
+  the function and nothing else, and the function never calls the website
+  back, so the two can't end up calling each other in a loop.
+- **`SUPABASE_SECRET_KEY` in Vercel is now optional.** If it is set (Vercel →
+  the project that serves `trading-app-8whr.vercel.app` → Settings →
+  Environment Variables, then Redeploy), the endpoints do the work themselves
+  and the function isn't used. `AUTH_SECRET` is optional in both places:
+  without it the login cookie is signed with a key derived from the Supabase
+  key.
+- **Logins don't carry over between the two.** The function signs login
+  cookies with the key Supabase gives it. A place that holds a different key
+  (Vercel with its own `SUPABASE_SECRET_KEY`, or another machine) signs them
+  differently. Switching from one to the other just means everyone logs in
+  once more; accounts, wallets and trades are untouched. Setting the same
+  `AUTH_SECRET` in both places (Vercel variable, and Supabase → Edge
+  Functions → Secrets) avoids even that.
+- **`PAPER_CONTROL_TOKEN`**, if you use it, has to be set where the work is
+  done: as a function secret in Supabase when the function is in use.
+  The function has a public address of its own, so a token set only in
+  Vercel would not protect it.
+- **The function is as strict as the website.** Anyone can call its address
+  directly, so it applies the same checks itself: the same login cookie, the
+  same 64 KB limit on what can be sent, and a login cookie that is always
+  marked `Secure`. No header a caller adds can switch any of that off.
 
 ## Locally
 

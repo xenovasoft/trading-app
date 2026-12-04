@@ -30,6 +30,7 @@ import {
   sessionUser,
   walletBalance,
 } from "./_lib.js";
+import { forwardToEdge } from "./_edge.js";
 
 async function load(key, uid) {
   const [p, t] = await Promise.all([
@@ -159,7 +160,11 @@ async function act(key, user, cur, b) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const cfg = config();
-  if (cfg.error) return res.status(501).json(cfg);
+  if (cfg.error) {
+    // No key here: the Supabase edge function runs this same handler.
+    if (await forwardToEdge(req, res, "account")) return;
+    return res.status(501).json(cfg);
+  }
   const user = sessionUser(req, cfg.secret);
   if (!user) return res.status(401).json({ error: "log in first" });
   if (req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "GET or POST only" });
