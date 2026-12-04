@@ -8,7 +8,7 @@ server, so it looks the same on every page, tab and device, and in the iOS app.
   out with the test card `4242 4242 4242 4242`. Payouts go to a demo bank
   account. All of these happen immediately.
 - **Start trading:** moves money from the wallet into a trading account.
-  The engine opens it on its next cycle, within 15 minutes.
+  The engine opens it on its next cycle, within 5 minutes.
 - **What it trades:** the active demo strategy in `demotrader.py`, on live
   5-minute candles for BTC, gold and silver. It buys or sells when the 9-
   and 21-candle averages cross. The stop is 1.5x ATR, never closer than 3x
@@ -63,9 +63,8 @@ The server creates every user listed in `test_users.local.json` in
 immediately, and the server itself steps every running account on live
 candles once a minute.
 
-In production, user accounts move only when the engine runs. GitHub's own
-schedule fires a few times a day, so set up the outside timer in
-`docs/engine-timer.md` for a check every 15 minutes. Late runs still put
+In production, user accounts move only when the engine runs. It checks
+every 5 minutes (see `docs/engine-timer.md` for how). Late runs still put
 every order at the right candle, because each run replays the candles it
 missed (up to about 60 hours of them).
 

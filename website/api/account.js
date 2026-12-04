@@ -122,7 +122,7 @@ async function act(key, user, cur, b) {
     }
     return [200, {
       ok: true,
-      detail: `trading will start with ${money(amt)} at ${lev}x on the next engine cycle (within 15 minutes)`,
+      detail: `trading will start with ${money(amt)} at ${lev}x on the next engine cycle (within 5 minutes)`,
     }];
   }
 
@@ -149,7 +149,7 @@ async function act(key, user, cur, b) {
     await setRequest(key, uid, "disarm");
     return [200, {
       ok: true,
-      detail: "trading will stop on the next engine cycle (within 15 minutes): open orders close at the market price and the balance goes back to your wallet",
+      detail: "trading will stop on the next engine cycle (within 5 minutes): open orders close at the market price and the balance goes back to your wallet",
     }];
   }
 

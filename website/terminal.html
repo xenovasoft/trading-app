@@ -672,7 +672,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         : mine ? "Your account isn't trading yet."
         : p.never_run || !p.status || p.status === "DISARMED"
         ? "No demo account yet." : "This session was started before dollar accounts existed, so it only tracks R.";
-      var how = pendStart ? "The engine checks the market every 15 minutes; your orders will appear here."
+      var how = pendStart ? "The engine checks the market every 5 minutes; your orders will appear here."
         : mine ? "Deposit to your wallet, then start trading on the right."
         : "Open a demo account on the right to watch the bot place and close orders in dollars.";
       $("p-trade").innerHTML = '<div class="empty"><b>' + why + '</b><br>' + how + '</div>';

@@ -1,7 +1,7 @@
 /**
  * Arm or stop the paper-trading forward test from the website.
  *
- * This writes an INTENT, it does not act. The engine lives in a 15-minute
+ * This writes an INTENT, it does not act. The engine lives in a 5-minute
  * GitHub Actions cron and this is a Vercel serverless function; they share no
  * process. The next engine cycle calls papertrader.apply_remote_intent(),
  * honours the request and clears it.
@@ -64,7 +64,7 @@ export default async function handler(req, res) {
   }
   // Same bounds papertrader.parse_arm() enforces. Rejected here so the user
   // sees the error now, instead of the engine silently substituting a
-  // default 15 minutes later.
+  // default minutes later.
   if (action === "arm") {
     if (!Number.isFinite(balance) || balance < 1 || balance > 1e9) {
       return res.status(400).json({ error: "balance must be between 1 and 1,000,000,000" });
@@ -112,8 +112,8 @@ export default async function handler(req, res) {
       requested: action,
       detail:
         action === "arm"
-          ? `a fresh paper account with $${balance.toLocaleString()} at ${leverage}x will start on the next engine cycle (within 15 minutes)`
-          : "the session will stop on the next engine cycle (within 15 minutes)",
+          ? `a fresh paper account with $${balance.toLocaleString()} at ${leverage}x will start on the next engine cycle (within 5 minutes)`
+          : "the session will stop on the next engine cycle (within 5 minutes)",
     });
   } catch (e) {
     return res.status(502).json({ error: "write failed", detail: String(e) });
