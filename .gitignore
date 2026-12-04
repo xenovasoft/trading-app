@@ -37,3 +37,8 @@ supabase/.temp/
 accounts.local.json
 accounts.local.json.tmp
 test_users.local.json
+
+# Strategy lab: downloaded history and tournament output, rebuilt by
+# `python stratlab.py fetch` and `python stratlab.py tournament`.
+lab_cache/
+lab_results/

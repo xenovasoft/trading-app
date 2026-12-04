@@ -76,5 +76,83 @@
   "refused_for_margin": 0,
   "orders": 3,
   "return_pct": -1.34
+ },
+ {
+  "id": "lab-volume_breakout-ethusd-4h-ls",
+  "name": "Lab test \u00b7 ETH \u00b7 Volume breakout \u00b7 4H \u00b7 buy & sell",
+  "asset": "ETHUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2022-01-06 00:00:00",
+   "2026-12-04 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 149,
+  "return_pct": 67.04
+ },
+ {
+  "id": "lab-donchian-ethusd-4h-ls",
+  "name": "Lab test \u00b7 ETH \u00b7 Channel breakout \u00b7 4H \u00b7 buy & sell",
+  "asset": "ETHUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2022-01-06 00:00:00",
+   "2026-12-04 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 91,
+  "return_pct": 90.78
+ },
+ {
+  "id": "lab-ema_cross-ethusd-4h-ls",
+  "name": "Lab test \u00b7 ETH \u00b7 EMA cross \u00b7 4H \u00b7 buy & sell",
+  "asset": "ETHUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2022-02-04 20:00:00",
+   "2026-12-04 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 132,
+  "return_pct": 75.49
+ },
+ {
+  "id": "lab-supertrend-xauusd-4h-lo",
+  "name": "Lab test \u00b7 Gold \u00b7 Supertrend \u00b7 4H \u00b7 buy only",
+  "asset": "XAUUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2023-02-02 04:00:00",
+   "2026-12-02 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 52,
+  "return_pct": 26.33
+ },
+ {
+  "id": "lab-macd_trend-xauusd-1d-lo",
+  "name": "Lab test \u00b7 Gold \u00b7 MACD trend \u00b7 1D \u00b7 buy only",
+  "asset": "XAUUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2022-01-13 00:00:00",
+   "2026-12-03 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 60,
+  "return_pct": 18.22
+ },
+ {
+  "id": "lab-ichimoku-btcusd-1d-ls",
+  "name": "Lab test \u00b7 BTC \u00b7 Ichimoku \u00b7 1D \u00b7 buy & sell",
+  "asset": "BTCUSD",
+  "description": "The out-of-sample backtest behind the live strategy of the same name: each year from 2022 traded with settings chosen on earlier years only, with 0.20% fees per trade. It did not pass the lab test.",
+  "window": [
+   "2022-01-06 00:00:00",
+   "2026-12-03 00:00:00"
+  ],
+  "refused_for_margin": 0,
+  "orders": 58,
+  "return_pct": 24.75
  }
 ]

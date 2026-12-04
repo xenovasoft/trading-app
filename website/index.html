@@ -275,6 +275,25 @@
   .ptype{font-weight:700} .ptype.buy{color:var(--blu)} .ptype.sell{color:var(--red)}
   .pgo{display:block;text-align:center;text-decoration:none;background:var(--blu);border-color:var(--blu);color:#fff;font-size:13.5px;padding:10px 16px}
   .pgo:hover{filter:brightness(1.08)}
+  /* ---- league: lab strategies trading live with pretend money ---------- */
+  .lg{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+  .lg.hidden{display:none}
+  .lgsub{font-size:12px;color:var(--dim);margin:6px 0 10px;line-height:1.5}
+  .lglist{display:flex;flex-direction:column;gap:8px}
+  .lgrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-decoration:none;color:inherit;
+    background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+  .lgrow:hover{border-color:var(--dim)}
+  .lgrow:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+  .lgname{font-weight:650;font-size:13.5px;min-width:0}
+  .lgpnl{font-weight:700;font-size:14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lgmeta{font-size:11.5px;color:var(--dim);min-width:0;font-variant-numeric:tabular-nums}
+  .lgmeta.r{text-align:right;white-space:nowrap}
+  .lgbadge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+  .lgbadge.pass{background:rgba(34,197,94,.16);color:var(--grn)}
+  .lgbadge.beta{background:rgba(245,158,11,.16);color:var(--amb)}
+  .lgbadge.fail{background:rgba(107,114,128,.2);color:var(--gry)}
+  .lg .pos{color:var(--grn)} .lg .neg{color:var(--red)}
+  .lgopen{grid-column:1 / -1;font-size:11.5px;color:var(--tx);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -342,6 +361,14 @@
   <div class="porders" id="paperOrders"></div>
   <a class="pbtn pgo" id="paperGo" href="/terminal.html#src=live&amp;tab=trade">Open trading terminal →</a>
   <div class="pnote" id="paperNote"></div>
+</div>
+<div class="lg hidden" id="leaguePanel">
+  <div class="ptop2">
+    <span class="ptitle">Live strategies · pretend money</span>
+    <span class="pstat off" id="lgCount">—</span>
+  </div>
+  <p class="lgsub" id="lgSub"></p>
+  <div class="lglist" id="lgList"></div>
 </div>
 <div id="root"><div class="empty">Loading…</div></div>
 <div class="foot" id="foot"></div>
@@ -1215,6 +1242,73 @@ pollTickers();setInterval(pollTickers,2000);
   }
   load();
   setInterval(load,30000);
+})();
+</script>
+<script>
+/* The league on the home screen: every lab strategy trading live with
+   pretend dollars (livestrats.py), best live result first. Each row says
+   what the lab test concluded, because a strategy that failed its test and
+   is up a few dollars this week is luck until its record says otherwise. */
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var last={};
+  function money(v,sign){
+    if(v==null||!isFinite(v)) return "—";
+    var s=Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    return (sign?(v>0?"+":v<0?"−":""):(v<0?"−":""))+"$"+s;
+  }
+  function cls(v){return v>0?"pos":v<0?"neg":"";}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function px(v){return v==null?"—":Number(v).toLocaleString(undefined,{maximumFractionDigits:2});}
+  function floating(o,rate){
+    var p=last[o.asset]; if(p==null||!o.units) return 0;
+    var mv=o.direction==="LONG"?p-o.entry:o.entry-p;
+    return (mv-o.entry*(rate||0.002))*o.units;
+  }
+  var BADGE={PASS:["pass","passed lab test"],BETA:["beta","no better than holding"],FAIL:["fail","not proven"]};
+
+  function render(list){
+    var panel=$("leaguePanel");
+    if(!list||!list.length){ panel.classList.add("hidden"); return; }
+    panel.classList.remove("hidden");
+    var rows=list.map(function(l){
+      var a=l.account, fl=0;
+      (a.open_orders||[]).forEach(function(o){ fl+=floating(o,a.fee_rate); });
+      var eq=a.balance+fl, pnl=eq-a.starting_balance;
+      return {l:l,a:a,eq:eq,pnl:pnl,pct:a.starting_balance?100*pnl/a.starting_balance:0};
+    }).sort(function(x,y){return y.pnl-x.pnl;});
+    var open=rows.filter(function(r){return (r.a.open_orders||[]).length;}).length;
+    $("lgCount").textContent=rows.length+" running";
+    $("lgCount").className="pstat on";
+    $("lgSub").textContent="Each strategy trades its own $1,000 of pretend money by itself, with real exchange fees taken off. "+
+      open+" of "+rows.length+" hold an order now. Tap one for its chart and orders.";
+    $("lgList").innerHTML=rows.map(function(r){
+      var L=r.l.league, b=BADGE[L.verdict]||BADGE.FAIL, o=(r.a.open_orders||[])[0];
+      var pct=(r.pct>0?"+":r.pct<0?"−":"")+Math.abs(r.pct).toFixed(2)+"%";
+      return '<a class="lgrow" href="/terminal.html#src=league:'+r.l.row+'&amp;tab=trade">'+
+        '<span class="lgname">'+esc(L.title)+'<span class="lgbadge '+b[0]+'">'+b[1]+'</span></span>'+
+        '<span class="lgpnl '+cls(r.pnl)+'">'+money(r.pnl,true)+'</span>'+
+        '<span class="lgmeta">'+r.a.orders_closed+' closed · '+r.a.wins+' won</span>'+
+        '<span class="lgmeta r '+cls(r.pnl)+'">'+pct+'</span>'+
+        (o?'<span class="lgopen">'+(o.direction==="LONG"?"BUY":"SELL")+' '+esc(o.asset)+' at '+px(o.entry)+' · stop '+px(o.stop)+'</span>':'')+
+        '</a>';
+    }).join("");
+  }
+
+  async function load(){
+    var list=null;
+    try{ var r=await fetch("/api/league",{cache:"no-store"}); list=r.ok?await r.json():null; }catch(e){ list=null; }
+    var syms={};
+    (list||[]).forEach(function(l){ (l.account.open_orders||[]).forEach(function(o){ syms[o.asset]=1; }); });
+    await Promise.all(Object.keys(syms).map(async function(a){
+      try{ var r=await fetch("/api/candles?asset="+a+"&tf=5m",{cache:"no-store"});
+        var j=await r.json(), c=j.candles||[]; if(c.length) last[a]=c[c.length-1].close; }
+      catch(e){ /* keep the last known price */ }
+    }));
+    render(list);
+  }
+  load();
+  setInterval(load,60000);
 })();
 </script>
 </body>

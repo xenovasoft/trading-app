@@ -173,6 +173,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     <div class="seg" id="symbols" aria-label="Symbol">
       <button type="button" data-sym="XAUUSD" aria-pressed="true">XAUUSD</button>
       <button type="button" data-sym="BTCUSD" aria-pressed="false">BTCUSD</button>
+      <button type="button" data-sym="ETHUSD" aria-pressed="false">ETHUSD</button>
       <button type="button" data-sym="XAGUSD" aria-pressed="false">XAGUSD</button>
     </div>
     <div class="seg" id="tfs" aria-label="Timeframe">
@@ -349,15 +350,23 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   var COL = { bg: C("--panel"), tx: C("--dim"), grid: "rgba(138,144,162,.08)",
               bd: C("--bd"), grn: C("--grn"), red: C("--red"), blu: C("--blu"), amb: C("--amb") };
   var TF_SEC = { "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 };
-  var DP = { XAUUSD: 2, BTCUSD: 1, XAGUSD: 3 };
+  var DP = { XAUUSD: 2, BTCUSD: 1, ETHUSD: 2, XAGUSD: 3 };
 
   var state = { sym: "XAUUSD", tf: "15m", candles: [], paper: null,
                 last: {}, prevClose: null, chartAt: 0, priceLines: [],
-                source: "live", tests: [], user: null, wallet: null };
+                source: "live", tests: [], league: [], user: null, wallet: null };
   // "me" is the logged-in user's own account (/api/account); "live" the
   // shared one everybody sees; anything else a static test history.
   function isMine() { return state.source === "me"; }
-  function isTest() { return state.source !== "live" && !isMine(); }
+  // "league:<row>" is a lab strategy trading live with pretend dollars
+  // (livestrats.py): a real, updating account, but nobody starts or stops it
+  // from here. Anything else is a finished test history.
+  function isLeague() { return String(state.source).indexOf("league:") === 0; }
+  function leagueRow() { return parseInt(String(state.source).slice(7), 10); }
+  function isTest() { return state.source !== "live" && !isMine() && !isLeague(); }
+  function readOnly() { return isTest() || isLeague(); }
+  var LEAGUE_TF = { "15M": "15m", "1H": "1h", "4H": "4h", "1D": "1d" };
+  var TF_WORD = { "15M": "15-minute", "1H": "1-hour", "4H": "4-hour", "1D": "daily" };
 
   /* ------------------------------------------------------------ helpers */
   function $(id) { return document.getElementById(id); }
@@ -393,7 +402,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   }
   function isLong(o) { return o.direction === "LONG"; }
   // STOP is a user account's open orders being closed at market by Stop.
-  var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop" };
+  var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop",
+    GAP: "stop loss, price jumped past it", SIGNAL: "exit signal", END: "still open when the test ended" };
   var DEMO_RULE = "Active demo: opens a first order with the trend on each market, then buys or sells when the 9- and 21-candle averages cross on 5-minute charts. " +
     "Stop 1.5x the recent range (ATR), target 2x the stop, closes after 4 hours. For testing, not the signal engine.";
   function feeRate() { return (state.paper && state.paper.account && state.paper.account.fee_rate) || 0.0004; }
@@ -552,8 +562,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         var j = await getJSON("/api/account");
         state.paper = j.paper; state.wallet = j.wallet;
       } else {
-        state.paper = isTest()
-          ? await getJSON("/data/tests/" + encodeURIComponent(state.source) + ".json")
+        state.paper = isLeague() ? await getJSON("/api/paper?id=" + leagueRow())
+          : isTest() ? await getJSON("/data/tests/" + encodeURIComponent(state.source) + ".json")
           : await getJSON("/api/paper");
       }
     }
@@ -632,7 +642,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     // A start the engine hasn't picked up yet can still be cancelled, which
     // refunds the wallet at once.
     var pendStart = mine && String(p.pending_request || "").indexOf("arm") === 0;
-    $("newacct").hidden = isTest();
+    $("newacct").hidden = readOnly();
     $("startbtn").hidden = (running && !!acct) || pendStart;
     $("stopbtn").hidden = !running && !pendStart;
     $("stopbtn").textContent = pendStart && !running ? "Cancel start" : "Stop account";
@@ -645,7 +655,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("newhint").textContent = mine
       ? "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. Stopping moves the account's balance back to your wallet."
       : "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.";
-    $("loginhint").hidden = !!state.user || isTest();
+    $("loginhint").hidden = !!state.user || readOnly();
     $("modenote").hidden = !mine;
     $("modenote").textContent = mine ? (p.rule || DEMO_RULE) + " Runs until you press Stop, which closes open orders at the current price." : "";
     renderWallet();
@@ -656,6 +666,22 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         " Window " + fmtTime(w[0]).slice(0, 10) + " to " + fmtTime(w[1]).slice(0, 10) + "." +
         (p.test.refused_for_margin ? " " + p.test.refused_for_margin + " backtest trades were refused here for lack of free margin, as the live account would refuse them." : "") +
         " At 1× these orders are capped at the balance, so dollar results are much smaller than the R results.";
+      tn.hidden = false;
+    } else if (isLeague() && p.league) {
+      // What the strategy is, and what its test said, in the same breath as
+      // its live numbers: the test is the reason it is here, the live record
+      // is what decides whether to believe it.
+      var L = p.league, ev = L.evidence || {};
+      var verdict = L.verdict === "PASS" ? "It passed the lab test."
+        : L.verdict === "BETA" ? "In the lab it made money, but no more than simply holding would explain."
+        : "That is NOT proof: many strategies were tested, and a result like this could still be luck. It is here to be watched, not trusted.";
+      tn.innerHTML = "<b>Live strategy, pretend money.</b> " + esc(L.description || "") +
+        " Trades " + esc(L.asset) + " on " + (TF_WORD[L.tf] || L.tf) + " candles, " +
+        (L.mode === "LO" ? "buying only" : "buying and selling") + ", with " + (100 * L.cost).toFixed(2) + "% fees per trade." +
+        (ev.n ? " Lab test " + esc(ev.years || "") + ": " + (ev.exp_r >= 0 ? "+" : "") + Number(ev.exp_r).toFixed(2) +
+          "R per trade over " + ev.n + " trades" +
+          (ev.of_years ? ", profitable in " + ev.years_up + " of " + ev.of_years + " years" : "") +
+          ", $1,000 → " + money(ev.usd_end) + ". " : " ") + verdict;
       tn.hidden = false;
     } else { tn.hidden = true; }
     $("stopnote").textContent = p.stop_reason ? ("Stopped: " + p.stop_reason +
@@ -669,10 +695,12 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       ["a-bal","a-eq","a-fl","a-mg","a-fm","a-pl","a-ret","k-start","k-sbal","k-risk","k-lev","k-scope","k-win","k-fee","k-dd"]
         .forEach(function (id) { $(id).textContent = "—"; });
       var why = pendStart ? "Starting on the next engine cycle."
+        : isLeague() ? "This strategy's account opens on the next engine check."
         : mine ? "Your account isn't trading yet."
         : p.never_run || !p.status || p.status === "DISARMED"
         ? "No demo account yet." : "This session was started before dollar accounts existed, so it only tracks R.";
       var how = pendStart ? "The engine checks the market every 5 minutes; your orders will appear here."
+        : isLeague() ? "The engine checks the market every 5 minutes."
         : mine ? "Deposit to your wallet, then start trading on the right."
         : "Open a demo account on the right to watch the bot place and close orders in dollars.";
       $("p-trade").innerHTML = '<div class="empty"><b>' + why + '</b><br>' + how + '</div>';
@@ -718,6 +746,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     if (!acct.open_orders.length) {
       $("p-trade").innerHTML = mine
         ? '<div class="empty">No open orders right now. The demo opens one when the 5-minute averages cross on BTC, gold or silver.</div>'
+        : isLeague()
+        ? '<div class="empty">No open order right now. This strategy decides each time a ' + (TF_WORD[(p.league || {}).tf] || "") + ' candle closes, and most candles it does nothing.</div>'
         : '<div class="empty">No open orders. The bot opens one when a setup scores 65 or more.</div>';
     } else {
       var rows = acct.open_orders.map(function (o) {
@@ -991,8 +1021,34 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       if (state.tests.length) $("src").appendChild(g);
     } catch (e) { /* no tests published: the live account still works */ }
   }
+  async function loadLeague() {
+    try {
+      state.league = await getJSON("/api/league");
+      if (!state.league.length) return;
+      var g = document.createElement("optgroup"); g.label = "Live strategies (pretend money)";
+      state.league.forEach(function (l) {
+        var o = document.createElement("option"); o.value = "league:" + l.row;
+        var r = l.account.return_pct || 0;
+        o.textContent = l.league.title + "  (" + (r >= 0 ? "+" : "") + r.toFixed(2) + "%)";
+        g.appendChild(o);
+      });
+      // After "Shared demo", before the finished test histories.
+      $("src").insertBefore(g, $("src").querySelector("optgroup"));
+    } catch (e) { /* no league yet: everything else still works */ }
+  }
+  function leagueSpec() {
+    var row = leagueRow();
+    var l = state.league.find(function (x) { return x.row === row; });
+    return l ? l.league : null;
+  }
   $("src").addEventListener("change", async function () {
     state.source = this.value;
+    var L = isLeague() ? leagueSpec() : null;
+    if (L) {
+      state.sym = DP[L.asset] != null ? L.asset : state.sym;
+      state.tf = LEAGUE_TF[L.tf] || state.tf;
+      pressed("symbols", "data-sym", state.sym); pressed("tfs", "data-tf", state.tf);
+    }
     var t = state.tests.find(function (x) { return x.id === state.source; });
     if (t) {
       // Jump to the test's symbol, on a timeframe whose bars reach back far
@@ -1013,12 +1069,14 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   (async function boot() {
     await loadUser();
     await loadTests();
+    await loadLeague();
     var v = readView();
     // Logged in and no view named in the URL: open on your own account, not
     // whatever this browser last looked at before logging in.
     if (state.user && !new URLSearchParams(location.hash.slice(1)).get("src")) v.src = "me";
     var known = v.src === "live" || (v.src === "me" && !!state.user) ||
-                state.tests.some(function (t) { return t.id === v.src; });
+                state.tests.some(function (t) { return t.id === v.src; }) ||
+                state.league.some(function (l) { return "league:" + l.row === v.src; });
     if (v.src && known) { state.source = v.src; $("src").value = v.src; }
     if (DP[v.sym] != null) state.sym = v.sym;
     if (TF_SEC[v.tf]) state.tf = v.tf;

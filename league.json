@@ -1,0 +1,372 @@
+[
+ {
+  "id": 1,
+  "title": "ETH \u00b7 Volume breakout \u00b7 4H \u00b7 buy & sell",
+  "strategy": "volume_breakout",
+  "description": "Breakout with volume: buy when price closes above its recent high on unusually heavy trading, and sell on the mirror break of its recent low. The trade is closed when price slips back through its 20-bar average, with an ATR stop in case it fails fast.",
+  "asset": "ETHUSD",
+  "tf": "4H",
+  "mode": "LS",
+  "params": {
+   "n": 50,
+   "vol_mult": 2.0,
+   "atr_stop": 3.0
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 149,
+   "exp_r": 0.356,
+   "t": 2.86,
+   "p": 0.0024,
+   "shift_p": 0.0044,
+   "win": 46.3,
+   "skew": 2.5,
+   "years_up": 5,
+   "of_years": 5,
+   "years_sat_out": [],
+   "years_default": [],
+   "open_at_end": 1,
+   "checked": {
+    "replays": 2,
+    "bars": 21578,
+    "decisions": 566,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 149,
+     "exp_r": 0.335,
+     "t": 2.69
+    },
+    "0.10": {
+     "n": 149,
+     "exp_r": 0.377,
+     "t": 3.02
+    }
+   },
+   "by_year_r": {
+    "2022": 15.51,
+    "2023": 9.34,
+    "2024": 12.77,
+    "2025": 7.18,
+    "2026": 8.25
+   },
+   "usd_end": 1670.43,
+   "usd_max_dd_pct": 4.8,
+   "buy_hold_pct": -57.3,
+   "avg_stop_pct": 5.4
+  }
+ },
+ {
+  "id": 2,
+  "title": "ETH \u00b7 Channel breakout \u00b7 4H \u00b7 buy & sell",
+  "strategy": "donchian",
+  "description": "Breakout trend following (the Turtle rule): buy when price closes above its highest high of the last N bars, sell when it closes below the lowest low. Leave when price falls back through a channel half as long; an ATR stop limits the loss.",
+  "asset": "ETHUSD",
+  "tf": "4H",
+  "mode": "LS",
+  "params": {
+   "n": 100,
+   "atr_stop": 2.0
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 91,
+   "exp_r": 0.785,
+   "t": 1.88,
+   "p": 0.0316,
+   "shift_p": 0.0361,
+   "win": 27.5,
+   "skew": 2.9,
+   "years_up": 5,
+   "of_years": 5,
+   "years_sat_out": [],
+   "years_default": [],
+   "open_at_end": 1,
+   "checked": {
+    "replays": 2,
+    "bars": 21578,
+    "decisions": 233,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 91,
+     "exp_r": 0.758,
+     "t": 1.82
+    },
+    "0.10": {
+     "n": 91,
+     "exp_r": 0.812,
+     "t": 1.94
+    }
+   },
+   "by_year_r": {
+    "2022": 4.11,
+    "2023": 3.63,
+    "2024": 26.11,
+    "2025": 14.62,
+    "2026": 22.95
+   },
+   "usd_end": 1907.83,
+   "usd_max_dd_pct": 12.8,
+   "buy_hold_pct": -57.3,
+   "avg_stop_pct": 4.12
+  }
+ },
+ {
+  "id": 3,
+  "title": "ETH \u00b7 EMA cross \u00b7 4H \u00b7 buy & sell",
+  "strategy": "ema_cross",
+  "description": "Trend following: buy when the fast average crosses above the slow one, sell when it crosses below. An ATR stop limits the loss if the trend fails before the opposite cross.",
+  "asset": "ETHUSD",
+  "tf": "4H",
+  "mode": "LS",
+  "params": {
+   "fast": 20,
+   "slow": 100,
+   "atr_stop": 3.0
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 132,
+   "exp_r": 0.466,
+   "t": 1.85,
+   "p": 0.0333,
+   "shift_p": 0.056,
+   "win": 24.2,
+   "skew": 2.9,
+   "years_up": 5,
+   "of_years": 5,
+   "years_sat_out": [],
+   "years_default": [],
+   "open_at_end": 1,
+   "checked": {
+    "replays": 1,
+    "bars": 10789,
+    "decisions": 132,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 132,
+     "exp_r": 0.445,
+     "t": 1.77
+    },
+    "0.10": {
+     "n": 132,
+     "exp_r": 0.487,
+     "t": 1.93
+    }
+   },
+   "by_year_r": {
+    "2022": 8.28,
+    "2023": 5.06,
+    "2024": 11.17,
+    "2025": 10.93,
+    "2026": 26.11
+   },
+   "usd_end": 1754.94,
+   "usd_max_dd_pct": 13.5,
+   "buy_hold_pct": -57.3,
+   "avg_stop_pct": 5.37
+  }
+ },
+ {
+  "id": 4,
+  "title": "Gold \u00b7 Supertrend \u00b7 4H \u00b7 buy only",
+  "strategy": "supertrend",
+  "description": "Trend following: buy when price closes above the Supertrend line, sell when it closes below. The line trails behind price and is also the stop, so it only moves in the trade's favour.",
+  "asset": "XAUUSD",
+  "tf": "4H",
+  "mode": "LO",
+  "params": {
+   "period": 14,
+   "mult": 4.0
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 52,
+   "exp_r": 0.468,
+   "t": 1.75,
+   "p": 0.0431,
+   "shift_p": 0.0154,
+   "win": 46.2,
+   "skew": 2.9,
+   "years_up": 4,
+   "of_years": 4,
+   "years_sat_out": [
+    2022
+   ],
+   "years_default": [],
+   "open_at_end": 0,
+   "checked": {
+    "replays": 2,
+    "bars": 21580,
+    "decisions": 8707,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 41,
+     "exp_r": 0.499,
+     "t": 1.53
+    },
+    "0.10": {
+     "n": 52,
+     "exp_r": 0.509,
+     "t": 1.9
+    }
+   },
+   "by_year_r": {
+    "2023": 2.33,
+    "2024": 5.32,
+    "2025": 8.41,
+    "2026": 8.28
+   },
+   "usd_end": 1263.33,
+   "usd_max_dd_pct": 4.0,
+   "buy_hold_pct": 96.8,
+   "avg_stop_pct": 2.87
+  }
+ },
+ {
+  "id": 5,
+  "title": "Gold \u00b7 MACD trend \u00b7 1D \u00b7 buy only",
+  "strategy": "macd_trend",
+  "description": "Momentum with a trend filter: buy when the MACD line crosses above its signal line while price is above its 200-bar average, and sell on the mirror image. The trade ends on the opposite cross or at an ATR stop.",
+  "asset": "XAUUSD",
+  "tf": "1D",
+  "mode": "LO",
+  "params": {
+   "fast": 12,
+   "slow": 26,
+   "signal": 9,
+   "atr_stop": 3.0,
+   "trend": true
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 60,
+   "exp_r": 0.288,
+   "t": 1.63,
+   "p": 0.0538,
+   "shift_p": 0.2119,
+   "win": 41.7,
+   "skew": 1.5,
+   "years_up": 4,
+   "of_years": 5,
+   "years_sat_out": [],
+   "years_default": [
+    2022
+   ],
+   "open_at_end": 1,
+   "checked": {
+    "replays": 2,
+    "bars": 3596,
+    "decisions": 239,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 60,
+     "exp_r": 0.251,
+     "t": 1.42
+    },
+    "0.10": {
+     "n": 60,
+     "exp_r": 0.326,
+     "t": 1.84
+    }
+   },
+   "by_year_r": {
+    "2022": 0.5,
+    "2023": 7.72,
+    "2024": 7.52,
+    "2025": 2.67,
+    "2026": -1.11
+   },
+   "usd_end": 1182.22,
+   "usd_max_dd_pct": 4.6,
+   "buy_hold_pct": 102.3,
+   "avg_stop_pct": 2.91
+  }
+ },
+ {
+  "id": 6,
+  "title": "BTC \u00b7 Ichimoku \u00b7 1D \u00b7 buy & sell",
+  "strategy": "ichimoku",
+  "description": "Ichimoku cloud breakout: buy when price closes above the cloud, a band drawn from the highs and lows of recent weeks, while the fast midline is above the slow one; sell on the mirror image below it. The trade ends when price closes back across the slow midline, or at an ATR stop.",
+  "asset": "BTCUSD",
+  "tf": "1D",
+  "mode": "LS",
+  "params": {
+   "tenkan": 9,
+   "kijun": 26,
+   "senkou": 52,
+   "atr_stop": 2.0
+  },
+  "cost": 0.002,
+  "verdict": "FAIL",
+  "evidence": {
+   "years": "2022\u20132026",
+   "n": 58,
+   "exp_r": 0.399,
+   "t": 1.62,
+   "p": 0.0553,
+   "shift_p": 0.079,
+   "win": 36.2,
+   "skew": 2.1,
+   "years_up": 4,
+   "of_years": 5,
+   "years_sat_out": [],
+   "years_default": [],
+   "open_at_end": 1,
+   "checked": {
+    "replays": 2,
+    "bars": 3596,
+    "decisions": 215,
+    "kind_diff": 0,
+    "price_diff": 0
+   },
+   "at_other_costs": {
+    "0.30": {
+     "n": 58,
+     "exp_r": 0.386,
+     "t": 1.57
+    },
+    "0.10": {
+     "n": 58,
+     "exp_r": 0.411,
+     "t": 1.67
+    }
+   },
+   "by_year_r": {
+    "2022": 0.99,
+    "2023": 5.63,
+    "2024": 6.63,
+    "2025": -0.88,
+    "2026": 10.76
+   },
+   "usd_end": 1247.47,
+   "usd_max_dd_pct": 6.3,
+   "buy_hold_pct": 10.8,
+   "avg_stop_pct": 9.14
+  }
+ }
+]

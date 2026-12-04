@@ -298,10 +298,23 @@ def paper_cycle(signals, frames_by_asset):
         traceback.print_exc()
 
 
+def league_cycle(all_frames):
+    """Advance the league: lab strategies trading live with pretend dollars
+    (livestrats.py). Same rule as the paper cycle: it watches the engine and
+    must never be able to stop it."""
+    try:
+        import livestrats
+        livestrats.cycle(all_frames)
+    except Exception as e:
+        print(f"league cycle failed: {e}", file=sys.stderr)
+        traceback.print_exc()
+
+
 def main():
     state_all = load_state_v2()
     failures = []
     paper_signals, paper_frames = {}, {}
+    all_frames = {}          # every timeframe per asset, for the league
 
     for asset in dataio.ASSETS:
         dp = config.CONTRACT_SPECS[asset]["price_dp"]
@@ -327,6 +340,7 @@ def main():
         # Feed the paper forward test the same result the live path just used,
         # so forward and live can never diverge in what they saw.
         paper_signals[asset] = res
+        all_frames[asset] = frames
         if frames.get("5M") is not None:
             paper_frames[asset] = frames["5M"]
 
@@ -344,6 +358,9 @@ def main():
 
     if paper_signals:
         paper_cycle(paper_signals, paper_frames)
+    # Outside the `if`: the league fetches its own bars for anything the
+    # signal engine failed on or does not follow.
+    league_cycle(all_frames)
 
     if failures:
         print(f"\ncompleted with failures: {failures}", file=sys.stderr)

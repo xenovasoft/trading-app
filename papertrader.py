@@ -808,9 +808,15 @@ def apply_intent(state, req, source="website"):
     # process -- this column is the only channel between them.
     if req and req.split(":", 1)[0] == "arm":
         bal, lev = parse_arm(req)
+        # A restart keeps what the account was allowed to trade. The website
+        # sends only an amount and a leverage, so without this a Stop and
+        # Start quietly turned "BTCUSD, long only" into every asset, both
+        # directions.
         return (new_session(state.get("limits"), note=f"armed from {source}",
                             balance=bal, max_leverage=lev,
-                            profiles=parse_profiles(req)),
+                            profiles=parse_profiles(req),
+                            assets=state.get("assets"),
+                            directions=state.get("directions")),
                 f"ARMED by {source} request with ${bal:,.2f} at {lev:g}x")
     if req == "disarm":
         st = dict(state)

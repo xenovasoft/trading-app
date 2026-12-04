@@ -9,6 +9,9 @@
  * A missing row is NOT an error -- it is the honest representation of "no
  * session has ever been armed", and the UI renders that state rather than an
  * error toast.
+ *
+ * ?id=101..199 reads one league account instead (livestrats.py): a lab
+ * strategy trading live with pretend dollars. Row 1 is the shared demo.
  */
 
 const SUPABASE_URL =
@@ -19,9 +22,16 @@ const SUPABASE_KEY =
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  // Only the shared demo and league rows are readable here; the id goes
+  // into the query as a checked integer, never as text from the caller.
+  const want = Number.parseInt(String((req.query && req.query.id) || "1"), 10);
+  const id = want === 1 || (want >= 101 && want <= 199) ? want : null;
+  if (id === null) {
+    return res.status(400).json({ error: "id must be 1 or 101-199" });
+  }
   try {
     const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/paper_state?id=eq.1&select=payload,requested,updated_at`,
+      `${SUPABASE_URL}/rest/v1/paper_state?id=eq.${id}&select=payload,requested,updated_at`,
       {
         headers: {
           apikey: SUPABASE_KEY,

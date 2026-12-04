@@ -87,6 +87,7 @@ export default async function handler(req, res) {
     // for why), same code path as BTCUSD. XAGUSD has no tokenized-silver
     // equivalent on Kraken or Binance, so it stays on Yahoo SI=F futures.
     if (asset === "BTCUSD") candles = await krakenCandles("XBTUSD", tf);
+    else if (asset === "ETHUSD") candles = await krakenCandles("ETHUSD", tf);
     else if (asset === "XAUUSD") candles = await krakenCandles("PAXGUSD", tf);
     else if (asset === "XAGUSD") candles = await yahooCandles("SI=F", tf);
     else return res.status(400).json({ error: `unknown asset '${asset}'` });

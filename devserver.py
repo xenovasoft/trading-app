@@ -104,7 +104,7 @@ def seed_demo():
 
 
 KRAKEN_TF = {"5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
-KRAKEN_PAIR = {"BTCUSD": "XBTUSD", "XAUUSD": "PAXGUSD"}
+KRAKEN_PAIR = {"BTCUSD": "XBTUSD", "XAUUSD": "PAXGUSD", "ETHUSD": "ETHUSD"}
 
 
 def fetch_candles(asset, tf):
@@ -303,6 +303,41 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
+
+        # League accounts (livestrats.py) live only in production, so both
+        # routes mirror the production rows, read-only, in every mode.
+        if u.path == "/api/league":
+            rows = self._supa("paper_state", {"and": "(id.gte.101,id.lte.199)",
+                                              "select": "id,payload,updated_at",
+                                              "order": "id.asc"}) or []
+            out = []
+            for row in rows:
+                p = row.get("payload") or {}
+                a = p.get("account")
+                if not a or not p.get("league"):
+                    continue
+                keep = ("starting_balance", "balance", "pnl_usd", "return_pct", "orders_closed",
+                        "wins", "fee_rate", "max_drawdown_pct", "open_orders")
+                out.append({"row": row["id"], "status": p.get("status"),
+                            "started_at": p.get("started_at"), "last_step": p.get("last_step"),
+                            "league": p["league"], "account": {k: a.get(k) for k in keep}})
+            return self._json(out)
+
+        if u.path == "/api/paper" and (q.get("id") or ["1"])[0] != "1":
+            try:
+                rid = int(q["id"][0])
+            except ValueError:
+                rid = 0
+            if not 101 <= rid <= 199:
+                return self._json({"error": "id must be 1 or 101-199"}, 400)
+            rows = self._supa("paper_state", {"id": f"eq.{rid}",
+                                              "select": "payload,updated_at"}) or []
+            if not rows:
+                return self._json({"status": "DISARMED", "never_run": True})
+            p = dict(rows[0].get("payload") or {})
+            p.pop("_state", None)
+            p["updated_at"] = rows[0].get("updated_at")
+            return self._json(p)
 
         if u.path == "/api/paper":
             # --live mirrors the PRODUCTION account (Supabase); otherwise the
