@@ -1,7 +1,7 @@
 """
 Active demo trading for user accounts: a simple, busy strategy on live
-5-minute candles, so a tester sees orders open and close on BTC, gold and
-silver within minutes to hours instead of waiting days for a real setup.
+5-minute candles, so a tester sees orders open and close on BTC, ETH, gold
+and silver within minutes to hours instead of waiting days for a real setup.
 
 THIS IS NOT THE SIGNAL ENGINE
 The shared account still trades only the engine's real setups (papertrader).
@@ -47,7 +47,7 @@ import datetime as dt
 import config
 import papertrader
 
-ASSETS = ("BTCUSD", "XAUUSD", "XAGUSD")
+ASSETS = ("BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD")   # ETHUSD since 2026-12-06
 PROFILE = "DEMO"
 BAR = 300                  # seconds in a 5-minute candle
 FAST, SLOW, ATR_N = 9, 21, 14
@@ -58,7 +58,7 @@ MAX_TRADES_KEPT = 2000     # bounds the stored state; stats cover these
 
 RULE = ("Active demo: opens a first order with the trend on each market, then "
         "buys or sells when the 9- and 21-candle averages cross on 5-minute "
-        "charts. Stop 1.5x the recent range (ATR), target 2x the stop, closes "
+        "charts of BTC, ETH, gold and silver. Stop 1.5x the recent range (ATR), target 2x the stop, closes "
         "after 4 hours. For testing, not the signal engine.")
 
 
@@ -108,8 +108,8 @@ def closed_bars(bars, now_u):
 
 def size(acct, entry, stop, used_notional):
     """(sizing, None) or (None, why). Risk is risk_pct of the balance, as in
-    papertrader.size_order(), but each asset may use at most a third of the
-    buying power so one order can't take the margin the other two need."""
+    papertrader.size_order(), but each asset may use at most an equal share of
+    the buying power so one order can't take the margin the others need."""
     bal, lev = acct["balance"], acct["max_leverage"]
     if bal <= 0:
         return None, "account balance is zero"
@@ -166,6 +166,11 @@ def step(state, bars_by_asset, now=None):
         fast, slow, atr = _ema(closes, FAST), _ema(closes, SLOW), _atr(bars, ATR_N)
         key = f"{asset}|{PROFILE}"
         seen = cursor.get(asset)
+        if seen is None and cursor:
+            # A market added to an account that is already running: it joins
+            # from the latest closed candle on, never with orders replayed
+            # from before it was added.
+            seen = cursor[asset] = bars[-2]["time"]
         for i in range(SLOW + 1, len(bars)):
             b = bars[i]
             # Only candles that closed after the account started, and only

@@ -258,6 +258,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         </div>
         <div class="msg" id="walletline" hidden></div>
         <button class="btn go" id="startbtn" type="submit">Start demo account</button>
+        <button class="btn" id="levbtn" type="button" hidden>Change leverage</button>
         <button class="btn danger" id="stopbtn" type="button" hidden>Stop account</button>
         <div class="msg" id="ctlmsg" role="status"></div>
         <p class="hint" id="newhint">Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.</p>
@@ -404,8 +405,9 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   // STOP is a user account's open orders being closed at market by Stop.
   var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop",
     GAP: "stop loss, price jumped past it", SIGNAL: "exit signal", END: "still open when the test ended" };
-  var DEMO_RULE = "Active demo: opens a first order with the trend on each market, then buys or sells when the 9- and 21-candle averages cross on 5-minute charts. " +
+  var DEMO_RULE = "Active demo: opens a first order with the trend on each market, then buys or sells when the 9- and 21-candle averages cross on 5-minute charts of BTC, ETH, gold and silver. " +
     "Stop 1.5x the recent range (ATR), target 2x the stop, closes after 4 hours. For testing, not the signal engine.";
+  var levShownFor = null;   // which account's leverage the selector last showed
   function feeRate() { return (state.paper && state.paper.account && state.paper.account.fee_rate) || 0.0004; }
   // Floating P&L exactly as step() will realise it if the order closed now:
   // per-unit move minus the full round-turn fee, times units. Using the same
@@ -634,7 +636,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
 
   function render() {
     var p = state.paper || {}, acct = p.account;
-    var st = p.pending_request ? (String(p.pending_request).indexOf("arm") === 0 ? "STARTING" : "STOPPING") : (p.status || "—");
+    var preq = String(p.pending_request || "");
+    var st = p.pending_request ? (preq.indexOf("arm") === 0 ? "STARTING" : preq.indexOf("lev:") === 0 ? "CHANGING" : "STOPPING") : (p.status || "—");
     var pill = $("st");
     pill.textContent = st;
     pill.className = "pill " + (p.pending_request ? "pend" : st === "ARMED" ? "on" : st === "STOPPED" ? "stop" : "off");
@@ -646,6 +649,14 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("startbtn").hidden = (running && !!acct) || pendStart;
     $("stopbtn").hidden = !running && !pendStart;
     $("stopbtn").textContent = pendStart && !running ? "Cancel start" : "Stop account";
+    $("levbtn").hidden = !(mine && running && acct);
+    $("levbtn").disabled = !!p.pending_request;
+    // Show the running account's own leverage once per account, then leave
+    // the choice to the user.
+    if (mine && running && acct && levShownFor !== p.started_at + ":" + acct.max_leverage) {
+      levShownFor = p.started_at + ":" + acct.max_leverage;
+      if ([].some.call($("lev").options, function (o) { return Number(o.value) === Number(acct.max_leverage); })) $("lev").value = String(acct.max_leverage);
+    }
     $("newtitle").textContent = mine ? "Start trading" : "Open demo account";
     if (!$("startbtn").classList.contains("confirm") && !$("startbtn").disabled) $("startbtn").textContent = startLabel();
     $("amtlabel").textContent = mine ? "From wallet" : "Dummy dollars";
@@ -653,7 +664,9 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     if (mine && w) $("walletline").textContent = w.balance >= 1
       ? "Wallet: " + money(w.balance) + " available" : "Your wallet is empty. Deposit below first.";
     $("newhint").textContent = mine
-      ? "Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. Stopping moves the account's balance back to your wallet."
+      ? (running && acct
+          ? "Pretend money only. Each order risks at most 0.5% of the balance; leverage sets how big an order may be (each of the 4 markets may use a quarter of balance × leverage). Change leverage applies from the next order. Stopping moves the account's balance back to your wallet."
+          : "Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. Stopping moves the account's balance back to your wallet.")
       : "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.";
     $("loginhint").hidden = !!state.user || readOnly();
     $("modenote").hidden = !mine;
@@ -748,7 +761,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("c-trade").textContent = String(acct.open_orders.length);
     if (!acct.open_orders.length) {
       $("p-trade").innerHTML = mine
-        ? '<div class="empty">No open orders right now. The demo opens one when the 5-minute averages cross on BTC, gold or silver.</div>'
+        ? '<div class="empty">No open orders right now. The demo opens one when the 5-minute averages cross on BTC, ETH, gold or silver.</div>'
         : isLeague()
         ? '<div class="empty">No open order right now. This strategy decides each time a ' + (TF_WORD[(p.league || {}).tf] || "") + ' candle closes, and most candles it does nothing.</div>'
         : '<div class="empty">No open orders. The bot opens one when a setup scores 65 or more.</div>';
@@ -910,6 +923,11 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     await control(isMine() ? { action: "start", amount: amt, leverage: lev }
                            : { action: "arm", balance: amt, leverage: lev });
     btn.disabled = false; btn.textContent = startLabel();
+  });
+  $("levbtn").addEventListener("click", async function () {
+    var b = this; b.disabled = true;
+    await control({ action: "leverage", leverage: Number($("lev").value) });
+    b.disabled = false;
   });
   $("stopbtn").addEventListener("click", async function () {
     var b = this; b.disabled = true;

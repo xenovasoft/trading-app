@@ -445,19 +445,59 @@ def _settle_remote(user_id, state):
     return st
 
 
+def parse_lev(req):
+    """'lev:2' -> 2.0; None for anything outside 1-10."""
+    try:
+        lev = float(req.split(":", 1)[1])
+    except (IndexError, ValueError):
+        return None
+    return lev if 1 <= lev <= 10 else None
+
+
+def demo_bars(frames_by_asset):
+    """The engine's 5M bars plus, from Kraken, any demo market the signal
+    engine does not follow (ETHUSD). A market that can't be fetched is left
+    out of this cycle; the others still trade."""
+    bars = demotrader.frames_to_bars(frames_by_asset)
+    for asset in demotrader.ASSETS:
+        if asset in bars or asset not in KRAKEN_DEMO:
+            continue
+        try:
+            import dataio
+            raw, _ = dataio.fetch_kraken(KRAKEN_DEMO[asset], 5)
+            df, rep = dataio.validate_frame(raw, "5M", 5)
+            if not rep.get("usable", True) or rep.get("stale"):
+                raise RuntimeError("; ".join(rep.get("issues") or ["unusable data"]))
+            bars.update(demotrader.frames_to_bars({asset: df}))
+        except Exception as e:
+            print(f"  demo: no {asset} candles this cycle: {e}", file=sys.stderr)
+    return bars
+
+
+KRAKEN_DEMO = {"ETHUSD": "ETHUSD"}
+
+
 def user_cycle(signals, frames_by_asset):
     """Step every user's account by one engine cycle. Called from
     run_check_v2.paper_cycle() after the shared account. User accounts run
     the active demo strategy on the engine's own 5M bars, never stop by
     themselves, and one user's failure never stops the others."""
-    bars = demotrader.frames_to_bars(frames_by_asset)
+    bars = demo_bars(frames_by_asset)
     for row in pull_user_rows():
         uid = row.get("user_id")
         try:
             req = row.get("requested")
             state = (row.get("payload") or {}).get("_state") or blank_state()
             running = state.get("status") == papertrader.ARMED
-            if req and running:
+            if req and req.startswith("lev:"):
+                # A new leverage for the running account: it applies from the
+                # next order on; open orders keep the size they opened with.
+                lev = parse_lev(req)
+                acct = state.get("account") or {}
+                if running and acct and lev:
+                    print(f"  user {uid}: leverage {acct.get('max_leverage')}x -> {lev:g}x")
+                    acct["max_leverage"] = lev
+            elif req and running:
                 # Stop, or a new start replacing a running account (the
                 # website refuses that; this is the backstop): close its
                 # orders at the latest price and pay its balance back.

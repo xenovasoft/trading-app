@@ -789,6 +789,28 @@ test("end to end: register, session cookie, wallet, start and stop -- all throug
   assert.equal(r.payload.wallet.balance, 500);
   assert.equal(r.payload.wallet.in_trading, 0);
 
+  // leverage: only for a running account, one change at a time, 1-10
+  r = await b.call("account", "POST", { action: "leverage", leverage: 2 });
+  assert.equal(r.statusCode, 409);
+  db.user_paper[0].payload = { status: "ARMED", account: { balance: 200, max_leverage: 1 } };
+  db.user_paper[0].requested = null;
+  r = await b.call("account", "POST", { action: "leverage", leverage: 11 });
+  assert.equal(r.statusCode, 400);
+  r = await b.call("account", "POST", { action: "leverage", leverage: 1 });
+  assert.equal(r.statusCode, 400);
+  r = await b.call("account", "POST", { action: "leverage", leverage: 3 });
+  assert.equal(r.statusCode, 200);
+  assert.equal(db.user_paper[0].requested, "lev:3");
+  r = await b.call("account", "POST", { action: "leverage", leverage: 2 });
+  assert.equal(r.statusCode, 409);
+  assert.equal(db.user_paper[0].requested, "lev:3");
+  // Stop still wins over a waiting leverage change
+  r = await b.call("account", "POST", { action: "stop" });
+  assert.equal(r.statusCode, 200);
+  assert.equal(db.user_paper[0].requested, "disarm");
+  db.user_paper[0].payload = null;
+  db.user_paper[0].requested = null;
+
   // broken JSON: the handler's own 400, relayed
   r = await b.call("account", "POST", "{nope");
   assert.equal(r.statusCode, 400);

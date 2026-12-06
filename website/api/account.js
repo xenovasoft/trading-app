@@ -7,6 +7,7 @@
  *   POST /api/account { action: "payout",  amount }
  *   POST /api/account { action: "start",   amount, leverage }
  *   POST /api/account { action: "stop" }
+ *   POST /api/account { action: "leverage", leverage }   running account, from its next order
  *
  * `paper` has the same shape as /api/paper, so the terminal draws a user's
  * account with the code it already uses for the shared one.
@@ -154,7 +155,20 @@ async function act(key, user, cur, b) {
     }];
   }
 
-  return [400, { error: "action must be deposit, payout, start or stop" }];
+  if (b.action === "leverage") {
+    if (!running || !cur.snap.account) return [409, { error: "your account isn't running" }];
+    if (cur.requested) return [409, { error: "another change is still waiting for the engine -- try again in 5 minutes" }];
+    const lev = Number(b.leverage);
+    if (!Number.isFinite(lev) || lev < 1 || lev > 10) return [400, { error: "leverage must be between 1 and 10" }];
+    if (lev === Number(cur.snap.account.max_leverage)) return [400, { error: `your account is already at ${lev}x` }];
+    await setRequest(key, uid, `lev:${lev}`);
+    return [200, {
+      ok: true,
+      detail: `leverage changes to ${lev}x on the next engine cycle (within 5 minutes); open orders keep their size, new orders use the new limit`,
+    }];
+  }
+
+  return [400, { error: "action must be deposit, payout, start, stop or leverage" }];
 }
 
 export default async function handler(req, res) {
