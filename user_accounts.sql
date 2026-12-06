@@ -20,11 +20,13 @@ create table if not exists public.app_users (
 
 -- Same split as paper_state: `payload` is written by the engine only (the
 -- snapshot plus the full state under _state); `requested` is the website's
--- pending start/stop, which the next engine cycle acts on and clears.
+-- pending start/stop (or lev:<x>, a new leverage for a running account),
+-- which the next engine cycle acts on and clears.
 create table if not exists public.user_paper (
   user_id     bigint primary key references public.app_users(id) on delete cascade,
   payload     jsonb,
-  requested   text check (requested = 'disarm' or requested like 'arm%'),
+  requested   text check (requested = 'disarm' or requested like 'arm%'
+                          or requested ~ '^lev:[0-9]+(\.[0-9]+)?$'),
   updated_at  timestamptz default now()
 );
 
@@ -46,3 +48,8 @@ create index if not exists wallet_tx_user_idx on public.wallet_tx (user_id, id d
 alter table public.app_users  enable row level security;
 alter table public.user_paper enable row level security;
 alter table public.wallet_tx  enable row level security;
+
+-- 2026-12-06: allow lev:<x>. For a table created before that date:
+-- alter table public.user_paper drop constraint user_paper_requested_check,
+--   add constraint user_paper_requested_check check (requested = 'disarm'
+--   or requested like 'arm%' or requested ~ '^lev:[0-9]+(\.[0-9]+)?$');

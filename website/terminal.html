@@ -242,7 +242,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       <form class="box" id="newacct" autocomplete="off">
         <h3 id="newtitle">Open demo account</h3>
         <div class="row2">
-          <div class="field">
+          <div class="field" id="amtfield">
             <label for="amt" id="amtlabel">Dummy dollars</label>
             <input id="amt" type="number" min="1" max="1000000000" step="any" value="1000" inputmode="decimal">
           </div>
@@ -657,10 +657,12 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       levShownFor = p.started_at + ":" + acct.max_leverage;
       if ([].some.call($("lev").options, function (o) { return Number(o.value) === Number(acct.max_leverage); })) $("lev").value = String(acct.max_leverage);
     }
-    $("newtitle").textContent = mine ? "Start trading" : "Open demo account";
     if (!$("startbtn").classList.contains("confirm") && !$("startbtn").disabled) $("startbtn").textContent = startLabel();
     $("amtlabel").textContent = mine ? "From wallet" : "Dummy dollars";
-    $("walletline").hidden = !mine || !w;
+    var live = running && !!acct;
+    $("amtfield").hidden = mine && live;    // a running account only changes leverage
+    $("newtitle").textContent = mine ? (live ? "Your trading account" : "Start trading") : "Open demo account";
+    $("walletline").hidden = !mine || !w || live;
     if (mine && w) $("walletline").textContent = w.balance >= 1
       ? "Wallet: " + money(w.balance) + " available" : "Your wallet is empty. Deposit below first.";
     $("newhint").textContent = mine
