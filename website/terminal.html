@@ -97,6 +97,7 @@ button{cursor:pointer}
 .btn.go{background:var(--blu); border-color:var(--blu); color:#fff}
 .btn.go.confirm{background:var(--amb); border-color:var(--amb); color:#111}
 .btn.danger{border-color:rgba(239,68,68,.5); color:#fca5a5}
+.btn.danger.confirm{background:#ef4444; border-color:#ef4444; color:#fff}
 .btn:disabled{opacity:.45; cursor:not-allowed}
 .msg{font-size:12px; color:var(--dim); min-height:1em}
 .testnote{margin:0; font-size:12px; line-height:1.5; color:var(--dim); background:var(--amb-bg); border:1px solid rgba(245,158,11,.35); border-radius:8px; padding:9px 11px}
@@ -648,7 +649,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("newacct").hidden = readOnly();
     $("startbtn").hidden = (running && !!acct) || pendStart;
     $("stopbtn").hidden = !running && !pendStart;
-    $("stopbtn").textContent = pendStart && !running ? "Cancel start" : "Stop account";
+    if (!$("stopbtn").classList.contains("confirm")) $("stopbtn").textContent = pendStart && !running ? "Cancel start" : "Stop account";
     $("levbtn").hidden = !(mine && running && acct);
     $("levbtn").disabled = !!p.pending_request;
     // Show the running account's own leverage once per account, then leave
@@ -931,8 +932,20 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     await control({ action: "leverage", leverage: Number($("lev").value) });
     b.disabled = false;
   });
+  // Stop asks once too: one stray tap must not close every order.
+  var stopTimer = null;
+  function stopLabel() { return state.paper && state.paper.status !== "ARMED" && state.paper.pending_request ? "Cancel start" : "Stop account"; }
   $("stopbtn").addEventListener("click", async function () {
-    var b = this; b.disabled = true;
+    var b = this;
+    if (!b.classList.contains("confirm")) {
+      b.classList.add("confirm");
+      b.textContent = "Confirm: stop and close all orders";
+      clearTimeout(stopTimer);
+      stopTimer = setTimeout(function () { b.classList.remove("confirm"); b.textContent = stopLabel(); }, 6000);
+      return;
+    }
+    clearTimeout(stopTimer);
+    b.classList.remove("confirm"); b.disabled = true;
     await control({ action: isMine() ? "stop" : "disarm" });
     b.disabled = false;
   });
