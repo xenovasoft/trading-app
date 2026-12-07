@@ -74,7 +74,8 @@ async function yahooCandles(symbol, tf) {
   return tf === "4h" ? resampleTo4h(out) : out;
 }
 
-// The demo account's other coins (demotrader.KRAKEN): our name -> Kraken pair.
+// Coins in the chart's More menu: our name -> Kraken pair. User accounts trade
+// only ten of them, plus gold and silver (demotrader.ASSETS).
 const KRAKEN_COINS = {
   ETHUSD: "ETHUSD", SOLUSD: "SOLUSD", ZECUSD: "ZECUSD", XRPUSD: "XRPUSD",
   STRKUSD: "STRKUSD", BNBUSD: "BNBUSD", PEPEUSD: "PEPEUSD", NEARUSD: "NEARUSD",
@@ -86,7 +87,7 @@ const KRAKEN_COINS = {
   BCHUSD: "BCHUSD", ATOMUSD: "ATOMUSD", DOTUSD: "DOTUSD", ETCUSD: "ETCUSD",
   FILUSD: "FILUSD", POLUSD: "POLUSD", SHIBUSD: "SHIBUSD", TONUSD: "TONUSD",
 };
-// ...and its US stocks (demotrader.STOCKS), from Yahoo under their own tickers.
+// ...and its US stocks, from Yahoo under their own tickers (chart only).
 const STOCKS = new Set(["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "NFLX", "AMD", "INTC", "ORCL", "ADBE", "CRM", "PYPL", "BA", "JPM", "V", "MA", "KO", "PEP", "MCD", "NKE", "DIS", "WMT", "XOM", "PFE", "BABA", "UBER", "COIN", "PLTR"]);
 
 export default async function handler(req, res) {

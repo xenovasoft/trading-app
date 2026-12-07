@@ -597,9 +597,11 @@ def account_snapshot(state, max_closed=25):
         dd_pct = max(dd_pct, (peak - b) / peak if peak else 0.0)
     wins = [t for t in closed if t["pnl_usd"] > 0]
     open_orders = list((state.get("open") or {}).values())
+    # fee_rate / hold_fee_day: a user account's trend orders carry their own
+    # costs (demotrader), which the page needs for their floating P&L.
     keep = ("asset", "profile", "direction", "entry_time", "entry", "stop",
             "target", "units", "notional_usd", "risk_usd", "leverage",
-            "size_capped")
+            "size_capped", "fee_rate", "hold_fee_day")
     return {
         "currency": acct["currency"],
         "starting_balance": round(start, 2),

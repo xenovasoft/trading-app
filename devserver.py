@@ -440,15 +440,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def demo_bars():
-    """Live 5-minute candles for every demo asset, from the same sources as
-    /api/candles. An asset whose feed fails is left out for this round."""
-    out = {}
-    for asset in demotrader.ASSETS:
-        try:
-            out[asset] = fetch_candles(asset, "5m")
-        except Exception as e:
-            print(f"demo: no {asset} candles: {e}", flush=True)
-    return out
+    """Live 4-hour candles for every demo market, from the same feeds the
+    engine uses (accounts.demo_bars)."""
+    return accounts.demo_bars()
 
 
 def demo_loop(interval=60):
@@ -466,6 +460,7 @@ def demo_loop(interval=60):
                         state, req = STORE.get(uid)
                         if state.get("status") != papertrader.ARMED:
                             continue
+                        state = accounts.switch_if_old(uid, state, bars)
                         state, events = demotrader.step(state, bars)
                         STORE.put(uid, state, req)
                         for e in events:

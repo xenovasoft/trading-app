@@ -60,6 +60,10 @@ class FakeApi:
         if a == "POSITION_MODIFY":
             if self.fail_modify:
                 raise bl.BrokerError("invalid stops")
+            for p in self.pos:
+                if p["id"] == body["positionId"]:
+                    p["stopLoss"] = body.get("stopLoss")
+                    p["takeProfit"] = body.get("takeProfit")
             return {"stringCode": "TRADE_RETCODE_DONE"}
         if a == "POSITION_CLOSE_ID":
             self.pos = [p for p in self.pos if p["id"] != body["positionId"]]
@@ -191,6 +195,39 @@ check("refused open reported", any("open failed" in l for l in log) and not api.
 # 15. lots(): rounding
 check("lots round down to the step", bl.lots(0.0399, 1.0, {"contractSize": 1, "volumeStep": 0.01, "minVolume": 0.01}) == 0.03)
 check("lots respect max volume", bl.lots(500, 1.0, {"contractSize": 1, "volumeStep": 0.01, "minVolume": 0.01, "maxVolume": 100}) == 100)
+
+# 16b. trend orders: no target, a trailing stop, silver seen 20 minutes late
+api = FakeApi()
+run(api, demo(order(target=None)))
+mod = [c for c in api.calls if c["actionType"] == "POSITION_MODIFY"]
+check("an order without a target gets a stop and no target",
+      mod and abs(mod[0]["stopLoss"] - 46700) < 1e-6 and "takeProfit" not in mod[0])
+api = FakeApi()
+run(api, demo(order(target=None, age=20 * 60)))
+check("an order seen 20 minutes late (silver) is still copied",
+      any(c["actionType"] == "ORDER_TYPE_BUY" for c in api.calls))
+o = order(target=None, age=4 * 3600, stop=46800.0)            # demo stop trailed up by 200
+cid = bl.client_id(o)
+api = FakeApi(positions=[{"id": "p1", "symbol": "BTCUSDm", "clientId": cid,
+                          "openPrice": 47000.0, "stopLoss": 46700.0}])
+log, _ = run(api, demo(o))
+mod = [c for c in api.calls if c["actionType"] == "POSITION_MODIFY"]
+check("the MT5 stop follows the demo's trailing stop from MT5's fill",
+      len(mod) == 1 and abs(mod[0]["stopLoss"] - 46900.0) < 1e-6 and "takeProfit" not in mod[0]
+      and any("stop moved" in l for l in log))
+calls = len(api.calls)
+run(api, demo(o))
+check("an unchanged trailing stop sends nothing", len(api.calls) == calls)
+api = FakeApi(positions=[{"id": "p1", "symbol": "BTCUSDm", "clientId": cid,
+                          "openPrice": 47000.0, "stopLoss": 46950.0}])
+run(api, demo(o))
+check("the MT5 stop is never loosened", not api.calls)
+s_o = order(direction="SHORT", target=None, age=4 * 3600, entry=46900.0, stop=47050.0)
+api = FakeApi(positions=[{"id": "p2", "symbol": "BTCUSDm", "clientId": bl.client_id(s_o),
+                          "openPrice": 47000.0, "stopLoss": 47300.0}])
+run(api, demo(s_o))
+mod = [c for c in api.calls if c["actionType"] == "POSITION_MODIFY"]
+check("short: the MT5 stop trails down", len(mod) == 1 and abs(mod[0]["stopLoss"] - 47150.0) < 1e-6)
 
 # 16. logs never carry money or ids
 api = FakeApi(equity=123456.78)

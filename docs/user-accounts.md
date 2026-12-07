@@ -9,15 +9,26 @@ server, so it looks the same on every page, tab and device, and in the iOS app.
   account. All of these happen immediately.
 - **Start trading:** moves money from the wallet into a trading account.
   The engine opens it on its next cycle, within 5 minutes.
-- **What it trades:** the active demo strategy in `demotrader.py`, on live
-  5-minute candles for 37 coins (Kraken; Binance's busiest coins that Kraken lists plus other common ones), gold, silver and 30 US stocks (Yahoo, only while the US market is open). ETH since 2026-12-06, the rest since 2026-12-07. It buys or sells when the 9-
-  and 21-candle averages cross. The stop is 1.5x ATR, never closer than 3x
-  costs, and the target is 2x the stop. An order closes after 4 hours of
-  candles if neither is hit; a candle that opens past the stop (a gap)
-  closes it at that open price. One order may use a quarter of balance x
-  leverage and all open orders together at most balance x leverage, so
-  about four full-size orders run at once. It's for testing the product, not the signal engine; the
-  shared account still trades only real setups.
+- **What it trades:** the 4-hour trend rule in `demotrader.py` (since
+  2026-12-08), on live 4-hour candles of BTC, ETH, SOL, XRP, BNB, DOGE, ADA,
+  LINK, LTC, AVAX (Kraken), gold (Kraken PAXG) and silver (Yahoo futures,
+  1-hour candles merged). It buys when a candle closes above the highest
+  high of the 20 candles before it while the 50-candle EMA is above the 200
+  and the close is above the 200; it sells on the mirror image. The stop
+  starts 3x ATR(20) away and trails 3x ATR behind the best close, never
+  moving back; there is no target, so an order can stay open for days. A
+  candle that opens past the stop (a gap) closes it at that open price.
+  Costs: 0.10% a round trip on coins, 0.04% on gold and silver, plus 0.05%
+  of the position per day open. About one new order a day across all 12;
+  backtests behind the choice are summed up at the top of `demotrader.py`.
+  One order may use a quarter of balance x leverage and all open orders
+  together at most balance x leverage (at 0.5% risk this rarely binds). The
+  shared account still trades only the engine's real setups.
+- **Switching strategy:** an account that was running the old 5-minute rule
+  (until 2026-12-08) was moved over once: its open orders closed at the
+  market price (reason `SWITCH`), its old history kept under
+  `legacy_trades`, and the new rule's record started from the balance it
+  had then.
 - **Change leverage:** while an account runs, the user can pick another
   leverage (1-10x) and press Change leverage. The engine applies it on its
   next cycle, from the next order on; open orders keep their size. Every

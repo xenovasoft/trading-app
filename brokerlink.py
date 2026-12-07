@@ -6,11 +6,14 @@ each engine cycle it compares the user's demo account (accounts.user_cycle)
 with the MT5 account and makes MT5 match it --
 
   * a demo order that opened in the last few minutes and isn't on MT5 yet
-    is opened there at market, then given the same stop and target
-    DISTANCE from MT5's own fill price (the broker's price differs a little
-    from Kraken/Yahoo, so copying the absolute prices could put a stop on
-    the wrong side). If the stop can't be set, the position is closed at
-    once: nothing is left open without a stop;
+    is opened there at market, then given the same stop DISTANCE (and
+    target distance, if the order has a target) from MT5's own fill price
+    (the broker's price differs a little from Kraken/Yahoo, so copying the
+    absolute prices could put a stop on the wrong side). If the stop can't
+    be set, the position is closed at once: nothing is left open without a
+    stop;
+  * when a demo order's trailing stop moves, the MT5 stop moves by the same
+    amount, measured from MT5's fill -- only ever tighter, never looser;
   * an MT5 position of ours whose demo order has closed is closed;
   * the size is the demo order's size scaled by MT5 equity / demo balance,
     rounded down to the broker's lot step; under the broker's minimum lot
@@ -42,7 +45,10 @@ import sys
 
 TAG = "GSB"                  # clientId prefix: positions this module owns
 STATE_ROW = 900              # paper_state row for the mirror's own memory
-FRESH_SECS = 15 * 60         # only copy demo orders opened this recently
+# Only copy demo orders opened this recently. A 4-hour candle is seen within
+# one 5-minute engine loop of its close, a silver one 20 minutes late
+# (demotrader.GRACE), so 30 minutes copies every fresh order and no stale one.
+FRESH_SECS = 30 * 60
 DEFAULT_URL = "https://mt-client-api-v1.new-york.agiliumtrade.ai"
 OK_CODES = {"ERR_NO_ERROR", "TRADE_RETCODE_PLACED", "TRADE_RETCODE_DONE",
             "TRADE_RETCODE_DONE_PARTIAL", "TRADE_RETCODE_NO_CHANGES"}
@@ -237,6 +243,7 @@ def cycle(env=None, api=None, demo_state=None, store=None, now=None):
     ours = [p for p in api.positions() if str(p.get("clientId") or "").startswith(TAG + "_")]
     to_open, to_close = plan(demo_open, ours, now_u, cfg["max_open"],
                              mem.get("halted") or not running)
+    want = {client_id(o): o for o in demo_open}
 
     for p in to_close:
         try:
@@ -244,6 +251,26 @@ def cycle(env=None, api=None, demo_state=None, store=None, now=None):
             log.append(f"closed {p.get('symbol')}")
         except BrokerError as e:
             log.append(f"close failed: {e}")
+
+    # Trailing stops: the demo moved its stop, MT5 follows by the same amount.
+    closing = {p.get("id") for p in to_close}
+    for p in ours:
+        o = want.get(p.get("clientId"))
+        if not o or p.get("id") in closing or p.get("openPrice") is None:
+            continue
+        fill = float(p["openPrice"])
+        sl = fill + (o["stop"] - o["entry"])
+        cur, tol = p.get("stopLoss"), abs(fill) * 1e-4
+        if cur is not None and ((sl <= cur + tol) if o["direction"] == "LONG" else (sl >= cur - tol)):
+            continue           # only ever tighter, and not for crumbs
+        levels = {"stopLoss": sl}
+        if p.get("takeProfit") is not None:
+            levels["takeProfit"] = p["takeProfit"]
+        try:
+            api.trade(dict({"actionType": "POSITION_MODIFY", "positionId": p["id"]}, **levels))
+            log.append(f"stop moved on {p.get('symbol')}")
+        except BrokerError as e:
+            log.append(f"stop move failed on {p.get('symbol')}: {e}")
 
     symbols = set(api.symbols()) if to_open else set()
     scale = equity / demo_bal if demo_bal > 0 else 0.0
@@ -271,11 +298,11 @@ def cycle(env=None, api=None, demo_state=None, store=None, now=None):
             if not pos:
                 raise BrokerError("new position not found")
             fill = float(pos["openPrice"])
-            dist = abs(o["entry"] - o["stop"])
-            reward = abs(o["target"] - o["entry"])
             sgn = 1 if buy else -1
-            api.trade({"actionType": "POSITION_MODIFY", "positionId": pos["id"],
-                       "stopLoss": fill - sgn * dist, "takeProfit": fill + sgn * reward})
+            levels = {"stopLoss": fill - sgn * abs(o["entry"] - o["stop"])}
+            if o.get("target") is not None:      # trend orders have none
+                levels["takeProfit"] = fill + sgn * abs(o["target"] - o["entry"])
+            api.trade(dict({"actionType": "POSITION_MODIFY", "positionId": pos["id"]}, **levels))
             log.append(f"opened {sym} {'BUY' if buy else 'SELL'} {vol:g} lots")
         except BrokerError as e:
             # Never leave a position without its stop.

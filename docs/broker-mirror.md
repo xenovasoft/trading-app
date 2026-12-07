@@ -23,13 +23,17 @@ MT5 account unless the owner also sets `BROKER_ALLOW_REAL` to `yes`.
 5. The next engine run picks the settings up.
 
 To stop it: set `BROKER_MIRROR` to `off` (or delete it). Positions it already
-opened stay on MT5 with their stop and target; close them in MT5 if wanted.
+opened stay on MT5 with their stop (and target, if any); close them in MT5
+if wanted.
 
 ## What it does each cycle
 
-- Opens, at market, every demo order that opened in the last 15 minutes and
-  isn't on MT5 yet, then sets the same stop and target **distances** from the
+- Opens, at market, every demo order that opened in the last 30 minutes and
+  isn't on MT5 yet, then sets the same stop **distance** (and target
+  distance, if the order has one; the 4-hour trend orders don't) from the
   MT5 fill. If the stop can't be set, it closes the position at once.
+- When a demo order's trailing stop moves, moves the MT5 stop by the same
+  amount from the MT5 fill: only ever tighter, never looser.
 - Closes its own MT5 positions whose demo order has closed.
 - Size: demo units × (MT5 equity ÷ demo balance), rounded down to the lot
   step; under the broker's minimum lot the order is skipped.

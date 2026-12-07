@@ -43,3 +43,6 @@ jobs:
 
       - name: Broker mirror (fake MetaApi, no network)
         run: python tests/brokerlink_test.py
+
+      - name: User accounts' 4-hour trend rule (made-up candles, no network)
+        run: python tests/demotrader_test.py

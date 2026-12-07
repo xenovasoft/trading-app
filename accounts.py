@@ -224,6 +224,7 @@ def new_demo_session(balance, leverage, note=""):
     st = papertrader.new_session(None, note=note, balance=balance, max_leverage=leverage,
                                  risk_pct=USER_RISK_PCT)
     st["mode"] = "demo"
+    st["strategy"] = demotrader.STRATEGY
     return st
 
 
@@ -454,47 +455,79 @@ def parse_lev(req):
     return lev if 1 <= lev <= 10 else None
 
 
-def demo_bars(frames_by_asset):
-    """The engine's 5M bars plus every other demo market: coins from Kraken
-    (demotrader.KRAKEN), US stocks from Yahoo (demotrader.STOCKS). A market
-    that can't be fetched, or whose last candle is stale (a closed stock
-    market), is left out of this cycle; the others still trade."""
+def demo_bars():
+    """Live 4-hour candles, the forming one included, for every market the
+    user accounts trade (demotrader.SOURCE): Kraken for the coins and gold,
+    Yahoo's 1-hour silver futures merged into 4-hour candles. A market whose
+    feed fails is left out of this cycle; the others still trade."""
     import time
-    bars = demotrader.frames_to_bars(frames_by_asset)
-    weekend = dt.datetime.now(dt.timezone.utc).weekday() >= 5    # no US session
+    import dataio
+    bars = {}
     for asset in demotrader.ASSETS:
-        if asset in bars or (asset not in demotrader.KRAKEN and asset not in demotrader.STOCKS):
-            continue
-        if weekend and asset in demotrader.STOCKS:
-            continue
+        src, sym = demotrader.SOURCE[asset]
         try:
-            import dataio
             time.sleep(0.25)           # stay well inside the free APIs' rate limits
-            if asset in demotrader.KRAKEN:
-                raw, _ = dataio.fetch_kraken(demotrader.KRAKEN[asset], 5)
+            if src == "kraken":
+                raw, _ = dataio.fetch_kraken(sym, 240)
+                got = demotrader.frames_to_bars({asset: raw}).get(asset) or []
             else:
-                raw, _ = dataio.fetch_yahoo(asset, "5m", "5d")
-            df, rep = dataio.validate_frame(raw, "5M", 5)
-            if not rep.get("usable", True) or rep.get("stale"):
-                raise RuntimeError("; ".join(rep.get("issues") or ["unusable data"]))
-            bars.update(demotrader.frames_to_bars({asset: df}))
+                raw, _ = dataio.fetch_yahoo(sym, "60m", "1y")
+                got = demotrader.merge_bars(demotrader.frames_to_bars({asset: raw}).get(asset) or [])
+            if len(got) < demotrader.EMA_SLOW + 2:
+                raise RuntimeError(f"only {len(got)} candles")
+            bars[asset] = got
         except Exception as e:
             print(f"  demo: no {asset} candles this cycle: {e}", file=sys.stderr)
     return bars
 
 
+def legacy_prices(state, bars):
+    """Latest prices for the open orders of an account still on the old
+    5-minute rule: the 4-hour feeds for markets the new rule trades, else a
+    fresh 5-minute candle from Kraken (coins, named ...USD) or Yahoo (US
+    stocks). A market with no price closes at its entry (close_all)."""
+    import time
+    import dataio
+    prices = demotrader.last_prices(bars)
+    for pos in (state.get("open") or {}).values():
+        asset = pos["asset"]
+        if asset in prices:
+            continue
+        try:
+            time.sleep(0.25)
+            if asset.endswith("USD"):
+                raw, _ = dataio.fetch_kraken(asset, 5)
+            else:
+                raw, _ = dataio.fetch_yahoo(asset, "5m", "5d")
+            prices.update(demotrader.last_prices(demotrader.frames_to_bars({asset: raw})))
+        except Exception as e:
+            print(f"  demo: no {asset} price: {e}", file=sys.stderr)
+    return prices
+
+
+def switch_if_old(uid, state, bars):
+    """A running account on the old 5-minute rule moves to demotrader's rule,
+    once (demotrader.switch): its old orders close at their latest price."""
+    if state.get("status") != papertrader.ARMED or state.get("strategy") == demotrader.STRATEGY:
+        return state
+    state, events = demotrader.switch(state, legacy_prices(state, bars))
+    for e in events:
+        print(f"  user {uid}: {e}")
+    return state
+
 
 def user_cycle(signals, frames_by_asset):
     """Step every user's account by one engine cycle. Called from
     run_check_v2.paper_cycle() after the shared account. User accounts run
-    the active demo strategy on the engine's own 5M bars, never stop by
-    themselves, and one user's failure never stops the others."""
-    bars = demo_bars(frames_by_asset)
+    demotrader's 4-hour trend rule, never stop by themselves, and one user's
+    failure never stops the others."""
+    bars = demo_bars()
     for row in pull_user_rows():
         uid = row.get("user_id")
         try:
             req = row.get("requested")
             state = (row.get("payload") or {}).get("_state") or blank_state()
+            state = switch_if_old(uid, state, bars)
             running = state.get("status") == papertrader.ARMED
             if req and req.startswith("lev:"):
                 # A new leverage for the running account: it applies from the
