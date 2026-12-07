@@ -296,6 +296,13 @@ def paper_cycle(signals, frames_by_asset):
     except Exception as e:
         print(f"user accounts cycle failed: {e}", file=sys.stderr)
         traceback.print_exc()
+    # Copy one user's demo orders to MetaTrader 5 (brokerlink.py). Off unless
+    # the owner switches it on; a failure here never stops the engine.
+    try:
+        import brokerlink
+        brokerlink.main()
+    except Exception as e:
+        print(f"broker mirror failed: {type(e).__name__}", file=sys.stderr)
 
 
 def league_cycle(all_frames):

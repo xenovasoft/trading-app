@@ -54,6 +54,17 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # Broker mirror (brokerlink.py): OFF unless the owner sets all of
+          # these in Settings -> Secrets and variables -> Actions. Demo only
+          # unless he also sets the variable BROKER_ALLOW_REAL to yes.
+          METAAPI_TOKEN: ${{ secrets.METAAPI_TOKEN }}
+          METAAPI_ACCOUNT_ID: ${{ secrets.METAAPI_ACCOUNT_ID }}
+          METAAPI_URL: ${{ vars.METAAPI_URL }}
+          BROKER_MIRROR: ${{ vars.BROKER_MIRROR }}
+          BROKER_USER: ${{ vars.BROKER_USER }}
+          BROKER_ALLOW_REAL: ${{ vars.BROKER_ALLOW_REAL }}
+          BROKER_MAX_OPEN: ${{ vars.BROKER_MAX_OPEN }}
+          BROKER_MAX_DAILY_LOSS_PCT: ${{ vars.BROKER_MAX_DAILY_LOSS_PCT }}
         run: |
           deadline=$(( $(date +%s) + 335 * 60 ))
           n=0

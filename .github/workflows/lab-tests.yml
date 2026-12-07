@@ -40,3 +40,6 @@ jobs:
 
       - name: League behaviour, and the committed league.json
         run: python tests/league_ops_test.py
+
+      - name: Broker mirror (fake MetaApi, no network)
+        run: python tests/brokerlink_test.py
