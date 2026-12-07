@@ -191,6 +191,9 @@ def step(state, bars_by_asset, now=None):
     cursor = state.setdefault("demo_cursor", {})
     entered = state.setdefault("demo_entered", [])     # assets with a first order
     state.setdefault("open", {})
+    # Markets this account already followed before this step: one that is
+    # new to it joins from the latest candle (see below).
+    had_markets = bool(cursor)
 
     for asset in ASSETS:
         bars = closed_bars(bars_by_asset.get(asset), now_u)
@@ -200,7 +203,7 @@ def step(state, bars_by_asset, now=None):
         fast, slow, atr = _ema(closes, FAST), _ema(closes, SLOW), _atr(bars, ATR_N)
         key = f"{asset}|{PROFILE}"
         seen = cursor.get(asset)
-        if seen is None and cursor:
+        if seen is None and had_markets:
             # A market added to an account that is already running: it joins
             # from the latest closed candle on, never with orders replayed
             # from before it was added.
