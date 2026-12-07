@@ -1,7 +1,7 @@
 """
 Active demo trading for user accounts: a simple, busy strategy on live
-5-minute candles, so a tester sees orders open and close on BTC, ETH, gold
-and silver within minutes to hours instead of waiting days for a real setup.
+5-minute candles, so a tester sees orders open and close on dozens of
+coins, gold, silver and US stocks within minutes to hours instead of waiting days for a real setup.
 
 THIS IS NOT THE SIGNAL ENGINE
 The shared account still trades only the engine's real setups (papertrader).
@@ -47,7 +47,40 @@ import datetime as dt
 import config
 import papertrader
 
-ASSETS = ("BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD")   # ETHUSD since 2026-12-06
+# Coins the signal engine does not follow come straight from Kraken: our
+# name -> Kraken's pair. Binance's 29 busiest coins that Kraken also lists,
+# plus Exness's other common coins. ETHUSD since 2026-12-06, the rest since
+# 2026-12-07. Binance itself refuses US servers (HTTP 451), where the engine runs.
+KRAKEN = {
+    "ETHUSD": "ETHUSD", "SOLUSD": "SOLUSD", "ZECUSD": "ZECUSD",
+    "XRPUSD": "XRPUSD", "STRKUSD": "STRKUSD", "BNBUSD": "BNBUSD",
+    "PEPEUSD": "PEPEUSD", "NEARUSD": "NEARUSD", "HYPEUSD": "HYPEUSD",
+    "DOGEUSD": "XDGUSD", "UNIUSD": "UNIUSD", "TRXUSD": "TRXUSD",
+    "ALGOUSD": "ALGOUSD", "LTCUSD": "LTCUSD", "SUIUSD": "SUIUSD",
+    "HBARUSD": "HBARUSD", "TAOUSD": "TAOUSD", "LINKUSD": "LINKUSD",
+    "ADAUSD": "ADAUSD", "ESPUSD": "ESPUSD", "ENAUSD": "ENAUSD",
+    "XPLUSD": "XPLUSD", "XLMUSD": "XLMUSD", "INJUSD": "INJUSD",
+    "FFUSD": "FFUSD", "AAVEUSD": "AAVEUSD", "WLDUSD": "WLDUSD",
+    "AVAXUSD": "AVAXUSD", "BCHUSD": "BCHUSD", "ATOMUSD": "ATOMUSD",
+    "DOTUSD": "DOTUSD", "ETCUSD": "ETCUSD", "FILUSD": "FILUSD",
+    "POLUSD": "POLUSD", "SHIBUSD": "SHIBUSD", "TONUSD": "TONUSD",
+}
+# US stocks most brokers (Exness included) offer as CFDs, from Yahoo Finance.
+# They have candles only while the US market is open; an order still open at
+# the close waits for the next session, and a gap past its stop closes it
+# at the opening price (GAP), not at the stop.
+STOCKS = (
+    "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "NFLX", "AMD",
+    "INTC", "ORCL", "ADBE", "CRM", "PYPL", "BA", "JPM", "V", "MA", "KO",
+    "PEP", "MCD", "NKE", "DIS", "WMT", "XOM", "PFE", "BABA", "UBER", "COIN",
+    "PLTR",
+)
+ASSETS = ("BTCUSD", "XAUUSD", "XAGUSD") + tuple(KRAKEN) + STOCKS
+# Margin: one order may use at most 1/SLOTS of balance x leverage, and all
+# open orders together at most balance x leverage. With this many markets
+# that means about four full-size orders at once; later ones get what is left
+# (or are skipped), so adding markets never makes the total bet bigger.
+SLOTS = 4
 PROFILE = "DEMO"
 BAR = 300                  # seconds in a 5-minute candle
 FAST, SLOW, ATR_N = 9, 21, 14
@@ -56,10 +89,11 @@ TARGET_R = 2.0
 MAX_HOLD = 48              # candles: 4 hours
 MAX_TRADES_KEPT = 2000     # bounds the stored state; stats cover these
 
-RULE = ("Active demo: opens a first order with the trend on each market, then "
-        "buys or sells when the 9- and 21-candle averages cross on 5-minute "
-        "charts of BTC, ETH, gold and silver. Stop 1.5x the recent range (ATR), target 2x the stop, closes "
-        "after 4 hours. For testing, not the signal engine.")
+RULE = ("Active demo: buys or sells when the 9- and 21-candle averages cross "
+        "on 5-minute charts of 37 coins (BTC, ETH, SOL, XRP and more), gold, "
+        "silver and 30 US stocks. Stop 1.5x the recent range (ATR), target 2x "
+        "the stop, closes after 4 hours of candles. At most about four full-size "
+        "orders at once. For testing, not the signal engine.")
 
 
 def _now():
@@ -108,15 +142,15 @@ def closed_bars(bars, now_u):
 
 def size(acct, entry, stop, used_notional):
     """(sizing, None) or (None, why). Risk is risk_pct of the balance, as in
-    papertrader.size_order(), but each asset may use at most an equal share of
-    the buying power so one order can't take the margin the others need."""
+    papertrader.size_order(), but one order may use at most 1/SLOTS of the
+    buying power, and all open orders together never more than all of it."""
     bal, lev = acct["balance"], acct["max_leverage"]
     if bal <= 0:
         return None, "account balance is zero"
     dist = abs(entry - stop)
     if dist <= 0:
         return None, "stop is at the entry"
-    room = min(bal * lev / len(ASSETS), bal * lev - used_notional)
+    room = min(bal * lev / SLOTS, bal * lev - used_notional)
     if room < bal * 0.01:
         return None, f"insufficient free margin: ${max(room, 0):,.2f} left"
     units = bal * acct["risk_pct"] / 100.0 / dist
@@ -142,7 +176,7 @@ def _close(state, key, exit_px, reason, exit_u, events):
                 "balance_after": acct["balance"]})
     state.setdefault("trades", []).append(pos)
     del state["trades"][:-MAX_TRADES_KEPT]
-    events.append(f"CLOSE {pos['asset']} {pos['direction']} {reason} @ {exit_px:.2f}  "
+    events.append(f"CLOSE {pos['asset']} {pos['direction']} {reason} @ {exit_px:.6g}  "
                   f"${pnl:+,.2f}  balance ${acct['balance']:,.2f}")
 
 
@@ -187,7 +221,11 @@ def step(state, bars_by_asset, now=None):
                 # Timed at the candle's close: the bar says it happened
                 # within those 5 minutes, not when.
                 if hit_stop:
-                    _close(state, key, pos["stop"], "SL", b["time"] + BAR, events)
+                    # A candle that opens past the stop (a weekend or
+                    # overnight gap) fills at its open, not at the stop.
+                    gap = b["open"] < pos["stop"] if long_ else b["open"] > pos["stop"]
+                    _close(state, key, b["open"] if gap else pos["stop"],
+                           "GAP" if gap else "SL", b["time"] + BAR, events)
                 elif hit_tgt:
                     _close(state, key, pos["target"], "TP", b["time"] + BAR, events)
                 elif pos["bars_held"] >= MAX_HOLD:
@@ -196,8 +234,6 @@ def step(state, bars_by_asset, now=None):
             if key not in state["open"] and atr[i] > 0:
                 up = fast[i - 1] <= slow[i - 1] and fast[i] > slow[i]
                 down = fast[i - 1] >= slow[i - 1] and fast[i] < slow[i]
-                if asset not in entered and not (up or down):
-                    up, down = fast[i] >= slow[i], fast[i] < slow[i]
                 if up or down:
                     direction = "LONG" if up else "SHORT"
                     sgn = 1 if up else -1
@@ -218,7 +254,7 @@ def step(state, bars_by_asset, now=None):
                             risk=dist, planned_rr=TARGET_R, max_bars=MAX_HOLD, bars_held=0)
                         if asset not in entered:
                             entered.append(asset)
-                        events.append(f"OPEN  {asset} {direction} @ {entry:.2f}  "
+                        events.append(f"OPEN  {asset} {direction} @ {entry:.6g}  "
                                       f"{sized['units']:.4f} units  risking ${sized['risk_usd']:,.2f}")
             cursor[asset] = b["time"]
 

@@ -455,16 +455,25 @@ def parse_lev(req):
 
 
 def demo_bars(frames_by_asset):
-    """The engine's 5M bars plus, from Kraken, any demo market the signal
-    engine does not follow (ETHUSD). A market that can't be fetched is left
-    out of this cycle; the others still trade."""
+    """The engine's 5M bars plus every other demo market: coins from Kraken
+    (demotrader.KRAKEN), US stocks from Yahoo (demotrader.STOCKS). A market
+    that can't be fetched, or whose last candle is stale (a closed stock
+    market), is left out of this cycle; the others still trade."""
+    import time
     bars = demotrader.frames_to_bars(frames_by_asset)
+    weekend = dt.datetime.now(dt.timezone.utc).weekday() >= 5    # no US session
     for asset in demotrader.ASSETS:
-        if asset in bars or asset not in KRAKEN_DEMO:
+        if asset in bars or (asset not in demotrader.KRAKEN and asset not in demotrader.STOCKS):
+            continue
+        if weekend and asset in demotrader.STOCKS:
             continue
         try:
             import dataio
-            raw, _ = dataio.fetch_kraken(KRAKEN_DEMO[asset], 5)
+            time.sleep(0.25)           # stay well inside the free APIs' rate limits
+            if asset in demotrader.KRAKEN:
+                raw, _ = dataio.fetch_kraken(demotrader.KRAKEN[asset], 5)
+            else:
+                raw, _ = dataio.fetch_yahoo(asset, "5m", "5d")
             df, rep = dataio.validate_frame(raw, "5M", 5)
             if not rep.get("usable", True) or rep.get("stale"):
                 raise RuntimeError("; ".join(rep.get("issues") or ["unusable data"]))
@@ -473,8 +482,6 @@ def demo_bars(frames_by_asset):
             print(f"  demo: no {asset} candles this cycle: {e}", file=sys.stderr)
     return bars
 
-
-KRAKEN_DEMO = {"ETHUSD": "ETHUSD"}
 
 
 def user_cycle(signals, frames_by_asset):

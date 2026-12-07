@@ -48,6 +48,7 @@ button{cursor:pointer}
 .seg button{background:none; border:0; padding:5px 10px; border-radius:6px; color:var(--dim); font-weight:600; font-size:12px}
 .seg button[aria-pressed="true"]{background:var(--blu); color:#fff}
 .seg button:hover:not([aria-pressed="true"]){color:var(--tx)}
+#moresym{background:var(--card2); border:1px solid var(--bd); border-radius:8px; padding:5px 8px; color:var(--tx); font-weight:600; font-size:12px}
 .quote{display:flex; align-items:baseline; gap:8px; margin-left:auto}
 .quote .px{font-family:var(--mono); font-size:20px; font-weight:700; font-variant-numeric:tabular-nums}
 .quote .ch{font-family:var(--mono); font-size:12px}
@@ -177,6 +178,11 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       <button type="button" data-sym="ETHUSD" aria-pressed="false">ETHUSD</button>
       <button type="button" data-sym="XAGUSD" aria-pressed="false">XAGUSD</button>
     </div>
+    <select id="moresym" aria-label="More markets">
+      <option value="">More ▾</option>
+      <optgroup label="Coins"><option value="ETHUSD">ETH</option><option value="SOLUSD">SOL</option><option value="ZECUSD">ZEC</option><option value="XRPUSD">XRP</option><option value="STRKUSD">STRK</option><option value="BNBUSD">BNB</option><option value="PEPEUSD">PEPE</option><option value="NEARUSD">NEAR</option><option value="HYPEUSD">HYPE</option><option value="DOGEUSD">DOGE</option><option value="UNIUSD">UNI</option><option value="TRXUSD">TRX</option><option value="ALGOUSD">ALGO</option><option value="LTCUSD">LTC</option><option value="SUIUSD">SUI</option><option value="HBARUSD">HBAR</option><option value="TAOUSD">TAO</option><option value="LINKUSD">LINK</option><option value="ADAUSD">ADA</option><option value="ESPUSD">ESP</option><option value="ENAUSD">ENA</option><option value="XPLUSD">XPL</option><option value="XLMUSD">XLM</option><option value="INJUSD">INJ</option><option value="FFUSD">FF</option><option value="AAVEUSD">AAVE</option><option value="WLDUSD">WLD</option><option value="AVAXUSD">AVAX</option><option value="BCHUSD">BCH</option><option value="ATOMUSD">ATOM</option><option value="DOTUSD">DOT</option><option value="ETCUSD">ETC</option><option value="FILUSD">FIL</option><option value="POLUSD">POL</option><option value="SHIBUSD">SHIB</option><option value="TONUSD">TON</option></optgroup>
+      <optgroup label="US stocks"><option value="AAPL">AAPL</option><option value="MSFT">MSFT</option><option value="NVDA">NVDA</option><option value="TSLA">TSLA</option><option value="AMZN">AMZN</option><option value="GOOGL">GOOGL</option><option value="META">META</option><option value="NFLX">NFLX</option><option value="AMD">AMD</option><option value="INTC">INTC</option><option value="ORCL">ORCL</option><option value="ADBE">ADBE</option><option value="CRM">CRM</option><option value="PYPL">PYPL</option><option value="BA">BA</option><option value="JPM">JPM</option><option value="V">V</option><option value="MA">MA</option><option value="KO">KO</option><option value="PEP">PEP</option><option value="MCD">MCD</option><option value="NKE">NKE</option><option value="DIS">DIS</option><option value="WMT">WMT</option><option value="XOM">XOM</option><option value="PFE">PFE</option><option value="BABA">BABA</option><option value="UBER">UBER</option><option value="COIN">COIN</option><option value="PLTR">PLTR</option></optgroup>
+    </select>
     <div class="seg" id="tfs" aria-label="Timeframe">
       <button type="button" data-tf="5m" aria-pressed="false">M5</button>
       <button type="button" data-tf="15m" aria-pressed="true">M15</button>
@@ -352,7 +358,10 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   var COL = { bg: C("--panel"), tx: C("--dim"), grid: "rgba(138,144,162,.08)",
               bd: C("--bd"), grn: C("--grn"), red: C("--red"), blu: C("--blu"), amb: C("--amb") };
   var TF_SEC = { "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 };
-  var DP = { XAUUSD: 2, BTCUSD: 1, ETHUSD: 2, XAGUSD: 3 };
+  var DP = { XAUUSD: 2, BTCUSD: 1, ETHUSD: 2, XAGUSD: 3,
+    // the demo's other coins (decimals from their price) and US stocks
+    SOLUSD: 3, ZECUSD: 2, XRPUSD: 5, STRKUSD: 6, BNBUSD: 2, PEPEUSD: 10, NEARUSD: 4, HYPEUSD: 3, DOGEUSD: 6, UNIUSD: 4, TRXUSD: 5, ALGOUSD: 5, LTCUSD: 3, SUIUSD: 5, HBARUSD: 6, TAOUSD: 2, LINKUSD: 4, ADAUSD: 5, ESPUSD: 5, ENAUSD: 6, XPLUSD: 6, XLMUSD: 5, INJUSD: 4, FFUSD: 6, AAVEUSD: 3, WLDUSD: 5, AVAXUSD: 4, BCHUSD: 2, ATOMUSD: 4, DOTUSD: 5, ETCUSD: 4, FILUSD: 5, POLUSD: 6, SHIBUSD: 10, TONUSD: 5 };
+  ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "NFLX", "AMD", "INTC", "ORCL", "ADBE", "CRM", "PYPL", "BA", "JPM", "V", "MA", "KO", "PEP", "MCD", "NKE", "DIS", "WMT", "XOM", "PFE", "BABA", "UBER", "COIN", "PLTR"].forEach(function (t) { DP[t] = 2; });
 
   var state = { sym: "XAUUSD", tf: "15m", candles: [], paper: null,
                 last: {}, prevClose: null, chartAt: 0, priceLines: [],
@@ -406,8 +415,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   // STOP is a user account's open orders being closed at market by Stop.
   var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop",
     GAP: "stop loss, price jumped past it", SIGNAL: "exit signal", END: "still open when the test ended" };
-  var DEMO_RULE = "Active demo: opens a first order with the trend on each market, then buys or sells when the 9- and 21-candle averages cross on 5-minute charts of BTC, ETH, gold and silver. " +
-    "Stop 1.5x the recent range (ATR), target 2x the stop, closes after 4 hours. For testing, not the signal engine.";
+  var DEMO_RULE = "Active demo: buys or sells when the 9- and 21-candle averages cross on 5-minute charts of 37 coins (BTC, ETH, SOL, XRP and more), gold, silver and 30 US stocks. " +
+    "Stop 1.5x the recent range (ATR), target 2x the stop, closes after 4 hours of candles. At most about four full-size orders at once. For testing, not the signal engine.";
   var levShownFor = null;   // which account's leverage the selector last showed
   function feeRate() { return (state.paper && state.paper.account && state.paper.account.fee_rate) || 0.0004; }
   // Floating P&L exactly as step() will realise it if the order closed now:
@@ -668,7 +677,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       ? "Wallet: " + money(w.balance) + " available" : "Your wallet is empty. Deposit below first.";
     $("newhint").textContent = mine
       ? (running && acct
-          ? "Pretend money only. Each order risks at most 0.5% of the balance; leverage sets how big an order may be (each of the 4 markets may use a quarter of balance × leverage). Change leverage applies from the next order. Stopping moves the account's balance back to your wallet."
+          ? "Pretend money only. Each order risks at most 0.5% of the balance; leverage sets how big an order may be (one order may use a quarter of balance × leverage, all open orders together at most balance × leverage). Change leverage applies from the next order. Stopping moves the account's balance back to your wallet."
           : "Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. Stopping moves the account's balance back to your wallet.")
       : "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.";
     $("loginhint").hidden = !!state.user || readOnly();
@@ -764,7 +773,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("c-trade").textContent = String(acct.open_orders.length);
     if (!acct.open_orders.length) {
       $("p-trade").innerHTML = mine
-        ? '<div class="empty">No open orders right now. The demo opens one when the 5-minute averages cross on BTC, ETH, gold or silver.</div>'
+        ? '<div class="empty">No open orders right now. The demo opens one when the 5-minute averages cross on any of its coins, gold, silver or US stocks.</div>'
         : isLeague()
         ? '<div class="empty">No open order right now. This strategy decides each time a ' + (TF_WORD[(p.league || {}).tf] || "") + ' candle closes, and most candles it does nothing.</div>'
         : '<div class="empty">No open orders. The bot opens one when a setup scores 65 or more.</div>';
@@ -862,7 +871,11 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       cb(b.getAttribute(attr));
     });
   }
-  pick("symbols", "data-sym", function (v) { state.sym = v; saveView(); loadCandles(true); });
+  pick("symbols", "data-sym", function (v) { state.sym = v; $("moresym").value = ""; saveView(); loadCandles(true); });
+  $("moresym").addEventListener("change", function () {
+    if (!this.value) return;
+    state.sym = this.value; pressed("symbols", "data-sym", state.sym); saveView(); loadCandles(true);
+  });
   pick("tfs", "data-tf", function (v) { state.tf = v; saveView(); loadCandles(true); });
 
   /* ------------------------------------------------- remember the view */
@@ -1044,6 +1057,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   function pressed(groupId, attr, val) {
     Array.prototype.forEach.call($(groupId).querySelectorAll("button"), function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute(attr) === val)); });
+    // a market without its own button shows in the More list instead
+    if (groupId === "symbols") $("moresym").value = $("symbols").querySelector('[data-sym="' + val + '"]') ? "" : val;
   }
   async function loadTests() {
     try {

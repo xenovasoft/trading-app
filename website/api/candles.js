@@ -74,6 +74,21 @@ async function yahooCandles(symbol, tf) {
   return tf === "4h" ? resampleTo4h(out) : out;
 }
 
+// The demo account's other coins (demotrader.KRAKEN): our name -> Kraken pair.
+const KRAKEN_COINS = {
+  ETHUSD: "ETHUSD", SOLUSD: "SOLUSD", ZECUSD: "ZECUSD", XRPUSD: "XRPUSD",
+  STRKUSD: "STRKUSD", BNBUSD: "BNBUSD", PEPEUSD: "PEPEUSD", NEARUSD: "NEARUSD",
+  HYPEUSD: "HYPEUSD", DOGEUSD: "XDGUSD", UNIUSD: "UNIUSD", TRXUSD: "TRXUSD",
+  ALGOUSD: "ALGOUSD", LTCUSD: "LTCUSD", SUIUSD: "SUIUSD", HBARUSD: "HBARUSD",
+  TAOUSD: "TAOUSD", LINKUSD: "LINKUSD", ADAUSD: "ADAUSD", ESPUSD: "ESPUSD",
+  ENAUSD: "ENAUSD", XPLUSD: "XPLUSD", XLMUSD: "XLMUSD", INJUSD: "INJUSD",
+  FFUSD: "FFUSD", AAVEUSD: "AAVEUSD", WLDUSD: "WLDUSD", AVAXUSD: "AVAXUSD",
+  BCHUSD: "BCHUSD", ATOMUSD: "ATOMUSD", DOTUSD: "DOTUSD", ETCUSD: "ETCUSD",
+  FILUSD: "FILUSD", POLUSD: "POLUSD", SHIBUSD: "SHIBUSD", TONUSD: "TONUSD",
+};
+// ...and its US stocks (demotrader.STOCKS), from Yahoo under their own tickers.
+const STOCKS = new Set(["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "NFLX", "AMD", "INTC", "ORCL", "ADBE", "CRM", "PYPL", "BA", "JPM", "V", "MA", "KO", "PEP", "MCD", "NKE", "DIS", "WMT", "XOM", "PFE", "BABA", "UBER", "COIN", "PLTR"]);
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const asset = String(req.query.asset || "").toUpperCase();
@@ -87,9 +102,10 @@ export default async function handler(req, res) {
     // for why), same code path as BTCUSD. XAGUSD has no tokenized-silver
     // equivalent on Kraken or Binance, so it stays on Yahoo SI=F futures.
     if (asset === "BTCUSD") candles = await krakenCandles("XBTUSD", tf);
-    else if (asset === "ETHUSD") candles = await krakenCandles("ETHUSD", tf);
+    else if (Object.hasOwn(KRAKEN_COINS, asset)) candles = await krakenCandles(KRAKEN_COINS[asset], tf);
     else if (asset === "XAUUSD") candles = await krakenCandles("PAXGUSD", tf);
     else if (asset === "XAGUSD") candles = await yahooCandles("SI=F", tf);
+    else if (STOCKS.has(asset)) candles = await yahooCandles(asset, tf);
     else return res.status(400).json({ error: `unknown asset '${asset}'` });
 
     return res.status(200).json({ asset, tf, candles });

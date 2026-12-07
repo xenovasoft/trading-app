@@ -10,16 +10,18 @@ server, so it looks the same on every page, tab and device, and in the iOS app.
 - **Start trading:** moves money from the wallet into a trading account.
   The engine opens it on its next cycle, within 5 minutes.
 - **What it trades:** the active demo strategy in `demotrader.py`, on live
-  5-minute candles for BTC, ETH, gold and silver (ETH, from Kraken, since 2026-12-06). It buys or sells when the 9-
+  5-minute candles for 37 coins (Kraken; Binance's busiest coins that Kraken lists plus other common ones), gold, silver and 30 US stocks (Yahoo, only while the US market is open). ETH since 2026-12-06, the rest since 2026-12-07. It buys or sells when the 9-
   and 21-candle averages cross. The stop is 1.5x ATR, never closer than 3x
-  costs, and the target is 2x the stop. An order closes after 4 hours if
-  neither is hit. It's for testing the product, not the signal engine; the
+  costs, and the target is 2x the stop. An order closes after 4 hours of
+  candles if neither is hit; a candle that opens past the stop (a gap)
+  closes it at that open price. One order may use a quarter of balance x
+  leverage and all open orders together at most balance x leverage, so
+  about four full-size orders run at once. It's for testing the product, not the signal engine; the
   shared account still trades only real setups.
 - **Change leverage:** while an account runs, the user can pick another
   leverage (1-10x) and press Change leverage. The engine applies it on its
-  next cycle, from the next order on; open orders keep their size. Each of
-  the 4 markets may use a quarter of balance x leverage, and every order
-  still risks at most the account's risk per order (0.5%).
+  next cycle, from the next order on; open orders keep their size. Every
+  order still risks at most the account's risk per order (0.5%).
 - **Never stops by itself:** no drawdown, trade-count or age limit. It runs
   until the user presses Stop.
 - **Stop:** on its next cycle the engine closes every open order at the
