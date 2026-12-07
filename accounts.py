@@ -507,10 +507,18 @@ def legacy_prices(state, bars):
 
 def switch_if_old(uid, state, bars):
     """A running account on the old 5-minute rule moves to demotrader's rule,
-    once (demotrader.switch): its old orders close at their latest price."""
-    if state.get("status") != papertrader.ARMED or state.get("strategy") == demotrader.STRATEGY:
+    once (demotrader.switch): its old orders close at their latest price.
+    Old-rule orders that turn up on a switched account later (an engine run
+    still on an old commit) are closed the same way (close_stray)."""
+    if state.get("status") != papertrader.ARMED:
         return state
-    state, events = demotrader.switch(state, legacy_prices(state, bars))
+    stray = any(o.get("profile") != demotrader.PROFILE for o in (state.get("open") or {}).values())
+    if state.get("strategy") != demotrader.STRATEGY:
+        state, events = demotrader.switch(state, legacy_prices(state, bars))
+    elif stray:
+        state, events = demotrader.close_stray(state, legacy_prices(state, bars))
+    else:
+        return state
     for e in events:
         print(f"  user {uid}: {e}")
     return state

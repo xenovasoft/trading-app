@@ -217,6 +217,22 @@ new, _ = dtr.step(new, BARS, at(END_U))
 check("after the switch, no order from before it",
       all(o["entry_u"] > sw_at for o in new["trades"] + list(new["open"].values())))
 check("a new account starts on this rule", accounts.new_demo_session(500.0, 1.0)["strategy"] == "TREND4H")
+mixed = fresh(started_u=T0 + 690 * H4)
+mixed["open"] = {
+    "BTCUSD|DEMO": {"asset": "BTCUSD", "profile": "DEMO", "direction": "LONG", "entry": 40000.0,
+                    "entry_u": T0, "entry_time": dtr._ts(T0), "units": 0.01, "risk": 100.0,
+                    "stop": 39900.0, "target": 40200.0, "notional_usd": 400.0},
+    "SOLUSD|TREND4H": {"asset": "SOLUSD", "profile": "TREND4H", "direction": "LONG", "entry": 50.0,
+                       "entry_u": T0, "entry_time": dtr._ts(T0), "units": 1.0, "risk": 3.0,
+                       "stop": 47.0, "stop0": 47.0, "best": 50.0, "target": None,
+                       "fee_rate": 0.001, "notional_usd": 50.0}}
+mixed = accounts.switch_if_old(1, mixed, BARS)        # BTCUSD's price comes from BARS: no network
+last_btc = max(BARS["BTCUSD"], key=lambda b: b["time"])["close"]
+check("an old-rule order on a switched account is closed at the latest price; ours stays",
+      list(mixed["open"]) == ["SOLUSD|TREND4H"] and mixed["trades"][-1]["asset"] == "BTCUSD"
+      and mixed["trades"][-1]["exit_reason"] == "SWITCH" and mixed["trades"][-1]["exit"] == last_btc)
+calm = accounts.switch_if_old(1, mixed, BARS)
+check("an account with only this rule's orders is left as it is", calm is mixed and len(calm["trades"]) == 1)
 
 # ---- 1-hour candles merge into 4-hour ones on UTC boundaries -------------
 hours = [{"time": T0 + 3600 * k + (1800 if k == 6 else 0), "open": 10 + k, "high": 20 + k,

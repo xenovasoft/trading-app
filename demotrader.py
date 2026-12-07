@@ -353,6 +353,20 @@ def switch(state, prices, now=None):
     return state, events
 
 
+def close_stray(state, prices, now=None):
+    """Close, at `prices`, any open order of another rule on an account
+    already on this one -- an engine run still on an old commit could open
+    old-rule orders, which step() would otherwise never manage. Returns
+    (state, events)."""
+    events = []
+    now_u = int((now or _now()).timestamp())
+    for key in [k for k, o in (state.get("open") or {}).items() if o.get("profile") != PROFILE]:
+        pos = state["open"][key]
+        px, _ = prices.get(pos["asset"], (pos["entry"], now_u))
+        _close(state, key, px, "SWITCH", now_u, events)
+    return state, events
+
+
 def last_prices(bars_by_asset):
     """Latest price per asset, forming candle included: what Stop closes at."""
     out = {}
