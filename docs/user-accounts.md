@@ -9,26 +9,29 @@ server, so it looks the same on every page, tab and device, and in the iOS app.
   account. All of these happen immediately.
 - **Start trading:** moves money from the wallet into a trading account.
   The engine opens it on its next cycle, within 5 minutes.
-- **What it trades:** the 4-hour trend rule in `demotrader.py` (since
-  2026-12-08), on live 4-hour candles of BTC, ETH, SOL, XRP, BNB, DOGE, ADA,
-  LINK, LTC, AVAX (Kraken), gold (Kraken PAXG) and silver (Yahoo futures,
-  1-hour candles merged). It buys when a candle closes above the highest
-  high of the 20 candles before it while the 50-candle EMA is above the 200
-  and the close is above the 200; it sells on the mirror image. The stop
-  starts 3x ATR(20) away and trails 3x ATR behind the best close, never
-  moving back; there is no target, so an order can stay open for days. A
-  candle that opens past the stop (a gap) closes it at that open price.
-  Costs: 0.10% a round trip on coins, 0.04% on gold and silver, plus 0.05%
-  of the position per day open. About one new order a day across all 12;
-  backtests behind the choice are summed up at the top of `demotrader.py`.
-  One order may use a quarter of balance x leverage and all open orders
-  together at most balance x leverage (at 0.5% risk this rarely binds). The
+- **What it trades:** the 15-minute rule in `demotrader.py` (since
+  2026-12-09), on live 15-minute candles of BTC, ETH, SOL, XRP, BNB, DOGE,
+  ADA, LINK, LTC, AVAX (Kraken), gold (Kraken PAXG) and silver (Yahoo
+  futures). The direction comes from 30-minute candles built from them:
+  only BUY while the last finished 30-minute candle closes above its
+  200-candle EMA and the 50 is above the 200, only SELL on the mirror
+  image. It buys when a 15-minute candle closes above the highest high of
+  the 20 candles before it, and sells on the mirror image. Every order gets
+  a stop 3x ATR(14) away and a target 3x the stop distance (1:3); neither
+  moves. An order still open after 24 hours closes at the market. A candle
+  that opens past the stop (a gap) closes it at that open price; a candle
+  that touches both the stop and the target counts as the stop. Costs:
+  0.10% a round trip on coins, 0.04% on gold and silver, plus 0.05% of the
+  position per day open. About 12 orders a day across all 12. A 4-month
+  check behind the choice (it lost money; Haris chose to run it anyway) is
+  at the top of `demotrader.py`. One order may use a quarter of balance x
+  leverage and all open orders together at most balance x leverage. The
   shared account still trades only the engine's real setups.
-- **Switching strategy:** an account that was running the old 5-minute rule
-  (until 2026-12-08) was moved over once: its open orders closed at the
-  market price (reason `SWITCH`), its old history kept under
-  `legacy_trades`, and the new rule's record started from the balance it
-  had then.
+- **Switching strategy:** an account running an older rule is moved over
+  once when the rule changes (the 5-minute rule until 2026-12-08, the
+  4-hour trend rule until 2026-12-09): its open orders close at the market
+  price (reason `SWITCH`), its old history is kept under `legacy_trades`,
+  and the new rule's record starts from the balance it has then.
 - **Change leverage:** while an account runs, the user can pick another
   leverage (1-10x) and press Change leverage. The engine applies it on its
   next cycle, from the next order on; open orders keep their size. Every

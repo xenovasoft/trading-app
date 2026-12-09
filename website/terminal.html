@@ -418,9 +418,9 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop",
     GAP: "stop loss, price jumped past it", SIGNAL: "exit signal", END: "still open when the test ended",
     TRAIL: "trailing stop", SWITCH: "closed when the strategy changed" };
-  var DEMO_RULE = "Trend demo on 4-hour charts of BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, gold and silver. " +
-    "Buys when a candle closes above the last 20 candles' high in an uptrend, sells on the mirror image. Stop 3x the recent range (ATR), then it trails behind the price. " +
-    "No fixed target, so an order can stay open for days. About one new order a day across all 12.";
+  var DEMO_RULE = "15-minute demo on BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, gold and silver. " +
+    "The 30-minute chart gives the direction (only BUY in an uptrend, only SELL in a downtrend); the 15-minute chart gives the entry, a close beyond the last 20 candles' high or low. " +
+    "Every order gets a stop loss and a take profit 3x as far away (1:3); an order still open after 24 hours is closed. About 12 orders a day across all 12.";
   var levShownFor = null;   // which account's leverage the selector last showed
   function feeRate() { return (state.paper && state.paper.account && state.paper.account.fee_rate) || 0.0004; }
   // Floating P&L exactly as step() will realise it if the order closed now:
@@ -780,7 +780,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("c-trade").textContent = String(acct.open_orders.length);
     if (!acct.open_orders.length) {
       $("p-trade").innerHTML = mine
-        ? '<div class="empty">No open orders right now. The demo opens one when a 4-hour candle breaks out in the trend\'s direction on any of its 12 markets, about once a day.</div>'
+        ? '<div class="empty">No open orders right now. The demo opens one when a 15-minute candle breaks out in the 30-minute trend\'s direction on any of its 12 markets, about 12 times a day.</div>'
         : isLeague()
         ? '<div class="empty">No open order right now. This strategy decides each time a ' + (TF_WORD[(p.league || {}).tf] || "") + ' candle closes, and most candles it does nothing.</div>'
         : '<div class="empty">No open orders. The bot opens one when a setup scores 65 or more.</div>';

@@ -30,7 +30,7 @@ if wanted.
 
 - Opens, at market, every demo order that opened in the last 30 minutes and
   isn't on MT5 yet, then sets the same stop **distance** (and target
-  distance, if the order has one; the 4-hour trend orders don't) from the
+  distance, if the order has one; the old 4-hour trend orders didn't) from the
   MT5 fill. If the stop can't be set, it closes the position at once.
 - When a demo order's trailing stop moves, moves the MT5 stop by the same
   amount from the MT5 fill: only ever tighter, never looser.

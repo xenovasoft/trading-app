@@ -456,10 +456,10 @@ def parse_lev(req):
 
 
 def demo_bars():
-    """Live 4-hour candles, the forming one included, for every market the
-    user accounts trade (demotrader.SOURCE): Kraken for the coins and gold,
-    Yahoo's 1-hour silver futures merged into 4-hour candles. A market whose
-    feed fails is left out of this cycle; the others still trade."""
+    """Live 15-minute candles, the forming one included, for every market
+    the user accounts trade (demotrader.SOURCE): Kraken for the coins and
+    gold, Yahoo's silver futures for silver. A market whose feed fails is
+    left out of this cycle; the others still trade."""
     import time
     import dataio
     bars = {}
@@ -468,12 +468,12 @@ def demo_bars():
         try:
             time.sleep(0.25)           # stay well inside the free APIs' rate limits
             if src == "kraken":
-                raw, _ = dataio.fetch_kraken(sym, 240)
-                got = demotrader.frames_to_bars({asset: raw}).get(asset) or []
+                raw, _ = dataio.fetch_kraken(sym, 15)
             else:
-                raw, _ = dataio.fetch_yahoo(sym, "60m", "1y")
-                got = demotrader.merge_bars(demotrader.frames_to_bars({asset: raw}).get(asset) or [])
-            if len(got) < demotrader.EMA_SLOW + 2:
+                raw, _ = dataio.fetch_yahoo(sym, "15m", "1mo")
+            got = demotrader.merge_bars(demotrader.frames_to_bars({asset: raw}).get(asset) or [],
+                                        demotrader.BAR)
+            if len(got) < demotrader.MIN_BARS:
                 raise RuntimeError(f"only {len(got)} candles")
             bars[asset] = got
         except Exception as e:
@@ -482,10 +482,10 @@ def demo_bars():
 
 
 def legacy_prices(state, bars):
-    """Latest prices for the open orders of an account still on the old
-    5-minute rule: the 4-hour feeds for markets the new rule trades, else a
-    fresh 5-minute candle from Kraken (coins, named ...USD) or Yahoo (US
-    stocks). A market with no price closes at its entry (close_all)."""
+    """Latest prices for the open orders of an account still on an older
+    rule: the 15-minute feeds for markets this rule trades, else a fresh
+    5-minute candle from Kraken (coins, named ...USD) or Yahoo (US stocks).
+    A market with no price closes at its entry (close_all)."""
     import time
     import dataio
     prices = demotrader.last_prices(bars)
@@ -506,8 +506,8 @@ def legacy_prices(state, bars):
 
 
 def switch_if_old(uid, state, bars):
-    """A running account on the old 5-minute rule moves to demotrader's rule,
-    once (demotrader.switch): its old orders close at their latest price.
+    """A running account on an older rule moves to demotrader's rule, once
+    (demotrader.switch): its old orders close at their latest price.
     Old-rule orders that turn up on a switched account later (an engine run
     still on an old commit) are closed the same way (close_stray)."""
     if state.get("status") != papertrader.ARMED:
@@ -527,7 +527,7 @@ def switch_if_old(uid, state, bars):
 def user_cycle(signals, frames_by_asset):
     """Step every user's account by one engine cycle. Called from
     run_check_v2.paper_cycle() after the shared account. User accounts run
-    demotrader's 4-hour trend rule, never stop by themselves, and one user's
+    demotrader's 15-minute rule, never stop by themselves, and one user's
     failure never stops the others."""
     bars = demo_bars()
     for row in pull_user_rows():
