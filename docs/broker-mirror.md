@@ -39,6 +39,9 @@ if wanted.
   step; under the broker's minimum lot the order is skipped.
 - Symbols: the demo name, or the same with Exness's suffix (`XAUUSDm`, ...).
   Markets the broker doesn't list are skipped.
+- Needs a **hedging** MT5 account (every order its own position): the demo
+  can hold a trend order and a dip order on one market at once, which a
+  netting account would merge, so on a netting account it refuses to act.
 - Never more than `BROKER_MAX_OPEN` of its positions; if equity falls
   `BROKER_MAX_DAILY_LOSS_PCT` below the day's start it closes all of its
   positions and opens nothing until the next UTC day.

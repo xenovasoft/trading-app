@@ -24,8 +24,9 @@ def check(name, ok):
 
 class FakeApi:
     def __init__(self, kind="ACCOUNT_TRADE_MODE_DEMO", equity=2000.0, positions=None,
-                 symbols=("XAUUSDm", "BTCUSDm", "AAPLm"), fail_modify=False, fail_open=False):
-        self.kind, self.equity = kind, equity
+                 symbols=("XAUUSDm", "BTCUSDm", "AAPLm"), fail_modify=False, fail_open=False,
+                 mode=None):
+        self.kind, self.equity, self.mode = kind, equity, mode
         self.pos = list(positions or [])
         self.syms = list(symbols)
         self.fail_modify, self.fail_open = fail_modify, fail_open
@@ -33,7 +34,10 @@ class FakeApi:
         self.n = 0
 
     def info(self):
-        return {"type": self.kind, "equity": self.equity}
+        out = {"type": self.kind, "equity": self.equity}
+        if self.mode:
+            out["marginMode"] = self.mode
+        return out
 
     def positions(self):
         return [dict(p) for p in self.pos]
@@ -109,6 +113,14 @@ check("contest account refused too", "refused" in log[0] and not api.calls)
 api = FakeApi(kind="ACCOUNT_TRADE_MODE_REAL")
 log, _ = run(api, demo(order()), env=dict(ENV, BROKER_ALLOW_REAL="yes"))
 check("real account only with BROKER_ALLOW_REAL=yes", any(c["actionType"] == "ORDER_TYPE_BUY" for c in api.calls))
+
+# 2b. a netting account would merge a trend and a dip order on one market
+api = FakeApi(mode="ACCOUNT_MARGIN_MODE_RETAIL_NETTING")
+log, _ = run(api, demo(order()))
+check("netting account refused", "refused" in log[0] and "hedging" in log[0] and not api.calls)
+api = FakeApi(mode="ACCOUNT_MARGIN_MODE_RETAIL_HEDGING")
+log, _ = run(api, demo(order()))
+check("hedging account copies orders", any(c["actionType"] == "ORDER_TYPE_BUY" for c in api.calls))
 
 # 3. opening: symbol suffix, size scaled by equity, stop/target from the fill
 api = FakeApi(equity=2000.0)

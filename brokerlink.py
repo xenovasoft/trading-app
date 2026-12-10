@@ -19,6 +19,10 @@ with the MT5 account and makes MT5 match it --
     rounded down to the broker's lot step; under the broker's minimum lot
     the order is skipped, never rounded up.
 
+It needs a hedging MT5 account, where every order is its own position: the
+demo can hold a trend order and a dip order on one market at once, which a
+netting account would merge into one position, so on one it refuses to act.
+
 Safety locks: at most BROKER_MAX_OPEN positions; if equity falls
 BROKER_MAX_DAILY_LOSS_PCT below the day's starting equity every position of
 ours is closed and nothing new opens until the next UTC day. Only positions
@@ -223,6 +227,10 @@ def cycle(env=None, api=None, demo_state=None, store=None, now=None):
     if kind != "ACCOUNT_TRADE_MODE_DEMO" and not cfg["allow_real"]:
         return [f"broker mirror refused: account is {kind or 'unknown'}, "
                 "and BROKER_ALLOW_REAL is not yes"]
+    mode = str(info.get("marginMode") or "")
+    if mode and "HEDGING" not in mode:
+        return [f"broker mirror refused: account mode is {mode}; the demo can hold two "
+                "orders on one market, which needs a hedging account"]
     equity = float(info.get("equity") or 0.0)
 
     mem = load() or {}
