@@ -45,8 +45,8 @@ import sys
 
 TAG = "GSB"                  # clientId prefix: positions this module owns
 STATE_ROW = 900              # paper_state row for the mirror's own memory
-# Only copy demo orders opened this recently. A 15-minute candle is seen
-# within one 5-minute engine loop of its close, a silver one 20 minutes late
+# Only copy demo orders opened this recently. A 4-hour candle is seen within
+# one 5-minute engine loop of its close, a silver one 20 minutes late
 # (demotrader.GRACE), so 30 minutes copies every fresh order and no stale one.
 FRESH_SECS = 30 * 60
 DEFAULT_URL = "https://mt-client-api-v1.new-york.agiliumtrade.ai"
@@ -300,7 +300,7 @@ def cycle(env=None, api=None, demo_state=None, store=None, now=None):
             fill = float(pos["openPrice"])
             sgn = 1 if buy else -1
             levels = {"stopLoss": fill - sgn * abs(o["entry"] - o["stop"])}
-            if o.get("target") is not None:      # the old 4-hour orders had none
+            if o.get("target") is not None:      # trend orders have none
                 levels["takeProfit"] = fill + sgn * abs(o["target"] - o["entry"])
             api.trade(dict({"actionType": "POSITION_MODIFY", "positionId": pos["id"]}, **levels))
             log.append(f"opened {sym} {'BUY' if buy else 'SELL'} {vol:g} lots")

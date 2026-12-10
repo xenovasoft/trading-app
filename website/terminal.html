@@ -268,7 +268,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
         <button class="btn" id="levbtn" type="button" hidden>Change leverage</button>
         <button class="btn danger" id="stopbtn" type="button" hidden>Stop account</button>
         <div class="msg" id="ctlmsg" role="status"></div>
-        <p class="hint" id="newhint">Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.</p>
+        <p class="hint" id="newhint">Pretend money only. The bot places and closes every order itself, risking 0.3% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.</p>
       </form>
 
       <div class="box" id="walletbox" hidden>
@@ -418,9 +418,9 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
   var WHY = { SL: "stop loss", TP: "take profit", TIME: "time limit", STOP: "closed at Stop",
     GAP: "stop loss, price jumped past it", SIGNAL: "exit signal", END: "still open when the test ended",
     TRAIL: "trailing stop", SWITCH: "closed when the strategy changed" };
-  var DEMO_RULE = "15-minute demo on BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, gold and silver. " +
-    "The 30-minute chart gives the direction (only BUY in an uptrend, only SELL in a downtrend); the 15-minute chart gives the entry, a close beyond the last 20 candles' high or low. " +
-    "Every order gets a stop loss and a take profit 3x as far away (1:3); an order still open after 24 hours is closed. About 12 orders a day across all 12.";
+  var DEMO_RULE = "4-hour trend demo on BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, gold and silver, with two kinds of order. " +
+    "TREND4H buys a breakout above the last 20 candles' high in an uptrend (sells the mirror image); DIP4H buys a dip below their low while the uptrend holds (sells a rise in a downtrend). " +
+    "Stop 3x (trend) or 2.5x (dip) the recent range (ATR), then it trails 4x ATR behind the price. No fixed target. About 2 new orders a day across all 12, each risking 0.3% of the balance.";
   var levShownFor = null;   // which account's leverage the selector last showed
   function feeRate() { return (state.paper && state.paper.account && state.paper.account.fee_rate) || 0.0004; }
   // Floating P&L exactly as step() will realise it if the order closed now:
@@ -684,8 +684,8 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
       ? "Wallet: " + money(w.balance) + " available" : "Your wallet is empty. Deposit below first.";
     $("newhint").textContent = mine
       ? (running && acct
-          ? "Pretend money only. Each order risks at most 0.5% of the balance; leverage sets how big an order may be (one order may use a quarter of balance × leverage, all open orders together at most balance × leverage). Change leverage applies from the next order. Stopping moves the account's balance back to your wallet."
-          : "Pretend money only. The bot places and closes every order itself, risking 0.5% of the balance per order. Stopping moves the account's balance back to your wallet.")
+          ? "Pretend money only. Each order risks at most 0.3% of the balance; leverage sets how big an order may be (one order may use a quarter of balance × leverage, all open orders together at most balance × leverage). Change leverage applies from the next order. Stopping moves the account's balance back to your wallet."
+          : "Pretend money only. The bot places and closes every order itself, risking 0.3% of the balance per order. Stopping moves the account's balance back to your wallet.")
       : "Pretend money only. The bot places and closes every order itself, risking 1% of the balance per order. 1× means no borrowing: total open orders can never exceed the balance. Nothing reaches a real broker.";
     $("loginhint").hidden = !!state.user || readOnly();
     $("modenote").hidden = !mine;
@@ -780,7 +780,7 @@ tfoot td{color:var(--dim); font-weight:650; border-bottom:0}
     $("c-trade").textContent = String(acct.open_orders.length);
     if (!acct.open_orders.length) {
       $("p-trade").innerHTML = mine
-        ? '<div class="empty">No open orders right now. The demo opens one when a 15-minute candle breaks out in the 30-minute trend\'s direction on any of its 12 markets, about 12 times a day.</div>'
+        ? '<div class="empty">No open orders right now. The demo opens one when a 4-hour candle breaks out in the trend\'s direction, or dips against it, on any of its 12 markets, about twice a day.</div>'
         : isLeague()
         ? '<div class="empty">No open order right now. This strategy decides each time a ' + (TF_WORD[(p.league || {}).tf] || "") + ' candle closes, and most candles it does nothing.</div>'
         : '<div class="empty">No open orders. The bot opens one when a setup scores 65 or more.</div>';

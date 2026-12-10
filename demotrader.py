@@ -1,52 +1,59 @@
 """
-The strategy user accounts trade: 15-minute orders with a stop loss and a
-take profit on twelve markets.
+The strategy user accounts trade: 4-hour trend following plus dip-buying in
+the trend, on twelve markets.
 
 THIS IS NOT THE SIGNAL ENGINE
 The shared account still trades only the engine's real setups (papertrader).
-Each logged-in user's account runs this rule instead, on live 15-minute
-candles:
+Each logged-in user's account runs this rule instead, on live 4-hour candles:
 
   markets  BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, gold, silver
-  trend    the 30-minute chart, built from the 15-minute candles: UP while
-           its last finished candle closes above the 200-candle EMA and the
-           50-candle EMA is above the 200; DOWN is the mirror image; neither
-           means no new order
-  entry    BUY when a closed 15-minute candle closes above the highest high
-           of the 20 candles before it (5 hours) while the trend is UP;
-           SELL is the mirror image. One open order per market.
-  stop     3 x ATR(14) of the 15-minute chart from the entry; it never moves
-  target   3 x the stop distance from the entry (1:3)
-  time     an order still open after 24 hours (96 candles) closes at that
-           candle's close
+  trend    UP while a closed 4-hour candle closes above the 200-candle EMA
+           and the 50-candle EMA is above the 200; DOWN is the mirror image
+  orders   two kinds, each with at most one open order per market:
+           TREND4H  BUY when the candle closes above the highest high of the
+                    20 candles before it while the trend is UP; SELL is the
+                    mirror image. First stop 3 x ATR(20) from the entry.
+           DIP4H    BUY when the candle closes below the lowest low of the 20
+                    candles before it while the trend is still UP (a dip in
+                    an uptrend); SELL when it closes above their highest high
+                    while the trend is DOWN. First stop 2.5 x ATR(20).
+  trailing after every candle each stop moves to 4 x ATR behind the best
+           close since the entry, and never moves back
+  target   none: the trailing stop is the only exit, so a strong trend can
+           run for days or weeks
+  risk     0.3% of the balance per order (accounts.USER_RISK_PCT)
   costs    0.10% a round trip on the coins, 0.04% on gold and silver, plus
            0.05% of the position for every day it is open (broker swap or
            funding), so the demo shows what a broker would really pay out
 
-WHY THIS RULE
-On 2026-12-09 Haris asked for orders decided on 15- and 20-minute charts,
-each with a stop loss and a take profit, instead of the 4-hour trend rule
-(2026-12-08 to 12-09, no orders in that time) and without multi-year tests.
-Exchanges have no 20-minute candles, so the trend comes from 30-minute ones.
-A quick check, this code over Binance 15-minute candles at 0.5% risk on
-$1,000, with the costs above: 11 Aug-10 Oct 2026, 749 orders, -$344.01
-(worst dip -$776.58); 10 Oct-9 Dec 2026, 739 orders, +$3.60 (worst dip
--$470.32). About 20 variants were tried (pullback and RSI entries, stops of
-1.5-3 ATR, targets of 2R and 3R, a break-even stop); none made money in both
-periods and this one lost least. Before costs it is about even; the costs,
-about 12 orders a day, decide the result. Haris chose to run it on the demo
-knowing this. An EMA 9/21 rule on 5-minute charts lost the same way until
-2026-12-08.
+WHY THIS RULE (chosen by Haris on 2026-12-10)
+From 2026-12-09 the demo traded 15-minute breakouts with a fixed stop and
+target (30-minute trend filter, 1:3). In its first 25 hours live it lost 14
+orders out of 14 (-$72.46); run over the 11 months to 2026-12-10 it would
+have taken a $1,012 account to $112 (3,882 orders, $909.72 in fees). The
+best of 32 other 15-minute variants tested over that year only made money
+when it took its direction from the 4-hour trend, and even then most of it
+came from one two-month stretch. Over the same 11 months, in R (1R = the
+loss at the first stop) with the costs above:
+  TREND4H with a 3-ATR trailing stop (the rule of 2026-12-08)   +48.2R
+  TREND4H with a 4-ATR trailing stop                            +56.6R
+  DIP4H (2.5-ATR stop, 4-ATR trail)                             +79.3R
+  both together                                     +135.9R, worst dip 88.6R
+On Binance 4-hour candles 2019-2026 both together were positive in every
+year (2019 +126R, 2020 +192, 2021 +315, 2022 +50, 2023 +105, 2024 +85, 2025
++69, 2026 +141), and both kinds were positive on all 12 markets. At 0.3%
+risk per order the two together had about the worst dip one kind alone had
+at 0.5%. Earlier the demo traded 9/21 EMA crosses on 5-minute charts, which
+lost on every market group. A backtest is not a promise.
 
-Orders are real fills on real bars: entries at the close of the breakout
-candle; exits where a bar's high or low first touched the stop or target,
-at that level, or at the bar's open if it opened past either (GAP for the
-stop), timed at that candle's close. A candle that touched both counts as
-the stop. Costs and P&L are worked out in _close(); the terminal recomputes
-floating P&L with the order's own fee_rate.
+Orders are real fills on real bars: entries at the close of the signal
+candle; exits where a bar's high or low first touched the stop, at the
+stop, or at the bar's open if the bar opened past it (GAP), timed at that
+candle's close. Costs and P&L are worked out in _close(); the terminal
+recomputes floating P&L with the order's own fee_rate.
 
 NEVER STOPS BY ITSELF
-No drawdown, trade-count or stale-feed stop. The account runs until the
+No drawdown, trade-count, age or stale-feed stop. The account runs until the
 user presses Stop, which closes every open order at the latest price.
 
 CATCH-UP
@@ -54,26 +61,29 @@ Each step replays every closed candle since the last one it saw (per
 market), so it doesn't matter whether it runs every minute (local dev
 server) or whenever the engine's loop fires (production): orders open and
 close at the candle they would have, while the feed still holds those
-candles (Kraken returns the last 720 15-minute candles, 7.5 days).
+candles (Kraken returns the last 720 4-hour candles, about 120 days).
 
 Bars are plain dicts {time (unix, candle open), open, high, low, close}.
 """
 
-import bisect
 import datetime as dt
 
 import config
 import papertrader
 
-STRATEGY = "M15"
-PROFILE = "M15"
+STRATEGY = "TREND4H_DIP"
+# The kinds of order, in the order they are considered on a candle, with
+# their first-stop distance in ATRs.
+PROFILES = ("TREND4H", "DIP4H")
+STOP_ATR = {"TREND4H": 3.0, "DIP4H": 2.5}
 
 ASSETS = ("BTCUSD", "ETHUSD", "SOLUSD", "XRPUSD", "BNBUSD", "DOGEUSD", "ADAUSD",
           "LINKUSD", "LTCUSD", "AVAXUSD", "XAUUSD", "XAGUSD")
 METALS = ("XAUUSD", "XAGUSD")
-# Where accounts.demo_bars() gets each market's 15-minute candles: (source,
-# symbol). Gold is Kraken PAXGUSD, the engine's own gold (tokenised spot
-# gold); silver has no spot feed, so it is Yahoo's silver futures.
+# Where accounts.demo_bars() gets each market's candles: (source, symbol).
+# Gold is Kraken PAXGUSD, the engine's own gold (tokenised spot gold); silver
+# has no spot feed, so it is Yahoo's silver futures, 1-hour candles merged
+# into 4-hour ones (merge_bars).
 SOURCE = {
     "BTCUSD": ("kraken", "XBTUSD"), "ETHUSD": ("kraken", "ETHUSD"),
     "SOLUSD": ("kraken", "SOLUSD"), "XRPUSD": ("kraken", "XRPUSD"),
@@ -83,37 +93,35 @@ SOURCE = {
     "XAUUSD": ("kraken", "PAXGUSD"), "XAGUSD": ("yahoo", "SI=F"),
 }
 # A candle counts as closed this many seconds after its end. Yahoo's futures
-# feed runs some minutes behind, so a silver candle waits until it has surely
-# arrived.
+# feed runs some minutes behind, so a merged silver candle waits until its
+# last hour has surely arrived.
 GRACE = {"XAGUSD": 1200}
 
-BAR = 900                  # seconds in a 15-minute candle: entries, stops, targets
-TREND_BAR = 1800           # the trend chart: 30-minute candles (two 15-minute ones)
-EMA_FAST, EMA_SLOW = 50, 200   # trend filter, on the 30-minute chart
-ATR_N = 14                 # on the 15-minute chart
-BREAKOUT = 20              # 15-minute candles whose high (low) a close must clear
-STOP_ATR = 3.0             # stop distance, in 15-minute ATRs
-TP_R = 3.0                 # target: this many stop distances from the entry (1:3)
-MAX_BARS = 96              # an order still open after 24 hours closes
+BAR = 14400                # seconds in a 4-hour candle
+BREAKOUT = 20              # candles whose high and low a close is measured against
+EMA_FAST, EMA_SLOW = 50, 200
+ATR_N = 20
+TRAIL_ATR = 4.0            # trailing distance behind the best close, in ATRs
 COST_COIN = 0.0010         # round trip, fraction of the price
 COST_METAL = 0.0004
 HOLD_FEE_DAY = 0.0005      # per day open, fraction of the entry price
 # Margin: one order may use at most 1/SLOTS of balance x leverage, and all
-# open orders together at most balance x leverage.
+# open orders together at most balance x leverage. At 0.3% risk and a stop
+# 2.5-3 ATRs away an order is far smaller than that, so these rarely bind.
 SLOTS = 4
 MAX_TRADES_KEPT = 2000     # bounds the stored state; stats cover these
-# Fewest 15-minute candles a market needs before it trades: the 30-minute
-# EMA200 needs 200 closed 30-minute candles.
-MIN_BARS = 2 * EMA_SLOW + 2
+MIN_BARS = EMA_SLOW + 2    # fewest closed candles a market needs to trade
 
-RULE = ("15-minute demo on BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, "
-        "gold and silver. The 30-minute chart gives the direction: above its 200-candle "
-        "average with the 50 above the 200 means only BUY, the mirror image only SELL. "
-        "The 15-minute chart gives the entry: a close above the last 20 candles' high "
-        "(below their low to sell). Every order gets a stop loss 3x the recent range "
-        "(ATR) away and a take profit 3x as far as the stop (1:3); an order still open "
-        "after 24 hours is closed. About 12 orders a day across all 12. Fees: 0.10% a "
-        "trade on coins, 0.04% on gold and silver, plus 0.05% a day while an order is open.")
+RULE = ("4-hour trend demo on BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, LTC, AVAX, "
+        "gold and silver, with two kinds of order. TREND4H buys when a candle closes "
+        "above the last 20 candles' high in an uptrend (above the 200-candle average, "
+        "with the 50 above the 200) and sells on the mirror image. DIP4H buys a dip in "
+        "that uptrend, a close below the last 20 candles' low, and in a downtrend sells "
+        "a close above their high. Stop 3x (trend) or 2.5x (dip) the recent range "
+        "(ATR), then it trails 4x ATR behind the price and never moves back. No fixed "
+        "target, so an order can stay open for days. About 2 new orders a day across "
+        "all 12, each risking 0.3% of the balance. Fees: 0.10% a trade on coins, 0.04% "
+        "on gold and silver, plus 0.05% a day while an order is open.")
 
 
 def _now():
@@ -152,36 +160,14 @@ def _atr(bars, n):
     return out
 
 
-def trend_of(bars):
-    """+1 (only BUY), -1 (only SELL) or 0 for each 15-minute candle, from the
-    30-minute chart as it stood when that candle closed: the last 30-minute
-    candle that had finished by then, never the one still forming."""
-    big = merge_bars(bars, TREND_BAR)
-    closes = [b["close"] for b in big]
-    fast, slow = _ema(closes, EMA_FAST), _ema(closes, EMA_SLOW)
-    ends = [int(b["time"]) + TREND_BAR for b in big]
-    out = []
-    for b in bars:
-        k = bisect.bisect_right(ends, int(b["time"]) + BAR) - 1
-        if k < EMA_SLOW:
-            out.append(0)
-        elif closes[k] > slow[k] and fast[k] > slow[k]:
-            out.append(1)
-        elif closes[k] < slow[k] and fast[k] < slow[k]:
-            out.append(-1)
-        else:
-            out.append(0)
-    return out
-
-
 def cost_rate(asset):
     """Round-trip cost of one order on this market, as a fraction of price."""
     return COST_METAL if asset in METALS else COST_COIN
 
 
-def merge_bars(bars, sec=TREND_BAR):
-    """Shorter candles -> candles of `sec` seconds on UTC boundaries (30-minute
-    candles start at :00 and :30, as Kraken's and Binance's do)."""
+def merge_bars(bars, sec=BAR):
+    """Shorter candles -> candles of `sec` seconds on UTC boundaries (4-hour
+    candles start at 00, 04, 08 ... UTC, as Kraken's and Binance's do)."""
     out, cur = [], None
     for b in sorted((b for b in bars or [] if b and b.get("close") is not None),
                     key=lambda b: b["time"]):
@@ -202,6 +188,19 @@ def closed_bars(bars, now_u, grace=0):
     ok = [b for b in (bars or []) if b and b.get("close") is not None
           and int(b["time"]) + BAR + grace <= now_u]
     return sorted(ok, key=lambda b: b["time"])
+
+
+def signal(profile, bars, closes, fast, slow, i):
+    """+1 (BUY), -1 (SELL) or 0: what this kind of order does at the close
+    of candle i."""
+    c = closes[i]
+    hh = max(x["high"] for x in bars[i - BREAKOUT:i])
+    ll = min(x["low"] for x in bars[i - BREAKOUT:i])
+    up = c > slow[i] and fast[i] > slow[i]
+    down = c < slow[i] and fast[i] < slow[i]
+    if profile == "TREND4H":
+        return 1 if up and c > hh else -1 if down and c < ll else 0
+    return 1 if up and c < ll else -1 if down and c > hh else 0      # DIP4H
 
 
 def size(acct, entry, stop, used_notional, rate=None):
@@ -246,8 +245,8 @@ def _close(state, key, exit_px, reason, exit_u, events):
                 "days_held": round(days, 2), "balance_after": acct["balance"]})
     state.setdefault("trades", []).append(pos)
     del state["trades"][:-MAX_TRADES_KEPT]
-    events.append(f"CLOSE {pos['asset']} {pos['direction']} {reason} @ {exit_px:.6g}  "
-                  f"${pnl:+,.2f}  balance ${acct['balance']:,.2f}")
+    events.append(f"CLOSE {pos['asset']} {pos.get('profile')} {pos['direction']} {reason} "
+                  f"@ {exit_px:.6g}  ${pnl:+,.2f}  balance ${acct['balance']:,.2f}")
 
 
 def step(state, bars_by_asset, now=None):
@@ -277,14 +276,15 @@ def step(state, bars_by_asset, now=None):
         if len(bars) < MIN_BARS:
             continue
         closes = [b["close"] for b in bars]
-        ready[asset] = (bars, closes, _atr(bars, ATR_N), trend_of(bars))
+        ready[asset] = (bars, closes, _ema(closes, EMA_FAST), _ema(closes, EMA_SLOW),
+                        _atr(bars, ATR_N))
         seen = cursor.get(asset)
         if seen is None and had_markets:
             # A market added to an account that is already running joins
             # from the latest closed candle on, never with orders replayed
             # from before it was added.
             seen = cursor[asset] = bars[-2]["time"]
-        for i in range(1, len(bars)):
+        for i in range(EMA_SLOW + 1, len(bars)):
             t = bars[i]["time"]
             # Only candles that closed after the account started, and only
             # once each: the cursor is what makes catch-up safe to repeat.
@@ -294,78 +294,77 @@ def step(state, bars_by_asset, now=None):
 
     for t in sorted(todo):
         group = sorted(todo[t])
-        # First every order that was open as this candle began: it may hit
-        # its stop or target, or run out of time, freeing its margin.
-        # Nothing new opens on a market's candle that began with an order open.
+        # First every order that was open as this candle began: it may close
+        # on it (freeing its margin), or its stop trails. A kind of order
+        # that began this candle with an order open on a market opens no new
+        # one there on it.
         free = []
         for _, asset, i in group:
             cursor[asset] = t
-            bars = ready[asset][0]
-            b, key = bars[i], f"{asset}|{PROFILE}"
-            pos = state["open"].get(key)
-            if not (pos and b["time"] >= pos["entry_u"]):
-                if not pos:
-                    free.append((asset, i))
-                continue
-            pos["bars_held"] = pos.get("bars_held", 0) + 1
-            long_ = pos["direction"] == "LONG"
-            stop, target, end_u = pos["stop"], pos["target"], b["time"] + BAR
-            if (b["open"] < stop) if long_ else (b["open"] > stop):
-                # Opened past the stop (a weekend gap for silver, a crash
-                # for a coin): filled at the open.
-                _close(state, key, b["open"], "GAP", end_u, events)
-            elif (b["open"] > target) if long_ else (b["open"] < target):
-                _close(state, key, b["open"], "TP", end_u, events)
-            elif (b["low"] <= stop) if long_ else (b["high"] >= stop):
-                # A candle that reached both the stop and the target counts
-                # as the stop: the candle doesn't say which came first.
-                _close(state, key, stop, "SL", end_u, events)
-            elif (b["high"] >= target) if long_ else (b["low"] <= target):
-                _close(state, key, target, "TP", end_u, events)
-            elif pos["bars_held"] >= MAX_BARS:
-                _close(state, key, b["close"], "TIME", end_u, events)
+            bars, _, _, _, atr = ready[asset]
+            b = bars[i]
+            for profile in PROFILES:
+                key = f"{asset}|{profile}"
+                pos = state["open"].get(key)
+                if not (pos and b["time"] >= pos["entry_u"]):
+                    if not pos:
+                        free.append((asset, i, profile))
+                    continue
+                pos["bars_held"] = pos.get("bars_held", 0) + 1
+                long_ = pos["direction"] == "LONG"
+                hit = b["low"] <= pos["stop"] if long_ else b["high"] >= pos["stop"]
+                if hit:
+                    # A candle that opens past the stop (a weekend gap for
+                    # silver, a crash for a coin) fills at its open.
+                    gap = b["open"] < pos["stop"] if long_ else b["open"] > pos["stop"]
+                    why = "GAP" if gap else ("SL" if pos["stop"] == pos["stop0"] else "TRAIL")
+                    _close(state, key, b["open"] if gap else pos["stop"], why,
+                           b["time"] + BAR, events)
+                else:
+                    best = max(pos["best"], b["close"]) if long_ else min(pos["best"], b["close"])
+                    pos["best"] = best
+                    trail = best - TRAIL_ATR * atr[i] if long_ else best + TRAIL_ATR * atr[i]
+                    if (trail > pos["stop"]) if long_ else (trail < pos["stop"]):
+                        pos["stop"] = trail
 
-        # Then the entries, at this candle's close.
-        for asset, i in free:
-            bars, closes, atr, trend = ready[asset]
-            d = trend[i]
-            if not d or not atr[i] > 0 or i < BREAKOUT:
+        # Then the new orders, at this candle's close.
+        for asset, i, profile in free:
+            bars, closes, fast, slow, atr = ready[asset]
+            if not atr[i] > 0:
                 continue
-            c = closes[i]
-            if not (c > max(x["high"] for x in bars[i - BREAKOUT:i]) if d > 0
-                    else c < min(x["low"] for x in bars[i - BREAKOUT:i])):
+            sgn = signal(profile, bars, closes, fast, slow, i)
+            if not sgn:
                 continue
-            direction = "LONG" if d > 0 else "SHORT"
+            direction = "LONG" if sgn > 0 else "SHORT"
             rate = cost_rate(asset)
-            entry = c * (1 + d * rate / 2)            # half the round trip as slippage
-            dist = STOP_ATR * atr[i]
-            stop, target = entry - d * dist, entry + d * TP_R * dist
+            entry = closes[i] * (1 + sgn * rate / 2)  # half the round trip as slippage
+            dist = STOP_ATR[profile] * atr[i]
+            stop = entry - sgn * dist
             used = sum(o.get("notional_usd") or 0.0 for o in state["open"].values())
             sized, why = size(state["account"], entry, stop, used, rate)
             if sized is None:
-                events.append(f"SKIP  {asset} {direction} -- {why}")
+                events.append(f"SKIP  {asset} {profile} {direction} -- {why}")
                 continue
             fill_u = bars[i]["time"] + BAR            # filled at this candle's close
-            state["open"][f"{asset}|{PROFILE}"] = dict(
-                sized, asset=asset, profile=PROFILE, direction=direction,
+            state["open"][f"{asset}|{profile}"] = dict(
+                sized, asset=asset, profile=profile, direction=direction,
                 entry_time=_ts(fill_u), entry_u=fill_u, entry=entry,
-                stop=stop, stop0=stop, target=target, risk=dist,
-                planned_rr=TP_R, max_bars=MAX_BARS, bars_held=0, hold_fee_day=HOLD_FEE_DAY)
+                stop=stop, stop0=stop, best=closes[i], target=None, risk=dist,
+                planned_rr=None, max_bars=None, bars_held=0, hold_fee_day=HOLD_FEE_DAY)
             if asset not in entered:
                 entered.append(asset)
-            events.append(f"OPEN  {asset} {direction} @ {entry:.6g}  stop {stop:.6g}  "
-                          f"target {target:.6g}  {sized['units']:.6g} units  "
-                          f"risking ${sized['risk_usd']:,.2f}")
+            events.append(f"OPEN  {asset} {profile} {direction} @ {entry:.6g}  stop {stop:.6g}  "
+                          f"{sized['units']:.6g} units  risking ${sized['risk_usd']:,.2f}")
 
     state["last_step"] = papertrader._iso(_now() if now is None else now)
     return state, events
 
 
 def switch(state, prices, now=None):
-    """Move a running account from the old 5-minute rule to this one, once:
-    close its old orders at `prices` ({asset: (price, unix)}), keep their
-    history under legacy_trades, and start this rule's record from the
-    balance it has now. Returns (state, events)."""
+    """Move a running account from an older rule to this one, once: close
+    its old orders at `prices` ({asset: (price, unix)}), keep their history
+    under legacy_trades, and start this rule's record from the balance it
+    has now. Returns (state, events)."""
     now = now or _now()
     events = []
     if state.get("strategy") == STRATEGY or not state.get("account"):
@@ -381,7 +380,7 @@ def switch(state, prices, now=None):
     acct["starting_balance"] = acct["balance"]
     state["demo_cursor"], state["demo_entered"] = {}, []
     state["strategy"] = STRATEGY
-    events.append(f"SWITCH to the 15-minute rule on {len(ASSETS)} markets, "
+    events.append(f"SWITCH to the 4-hour trend and dip-buy rule on {len(ASSETS)} markets, "
                   f"from ${acct['balance']:,.2f}")
     return state, events
 
@@ -393,7 +392,7 @@ def close_stray(state, prices, now=None):
     (state, events)."""
     events = []
     now_u = int((now or _now()).timestamp())
-    for key in [k for k, o in (state.get("open") or {}).items() if o.get("profile") != PROFILE]:
+    for key in [k for k, o in (state.get("open") or {}).items() if o.get("profile") not in PROFILES]:
         pos = state["open"][key]
         px, _ = prices.get(pos["asset"], (pos["entry"], now_u))
         _close(state, key, px, "SWITCH", now_u, events)

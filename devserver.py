@@ -440,7 +440,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def demo_bars():
-    """Live 15-minute candles for every demo market, from the same feeds the
+    """Live 4-hour candles for every demo market, from the same feeds the
     engine uses (accounts.demo_bars)."""
     return accounts.demo_bars()
 
